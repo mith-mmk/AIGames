@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4dabf7"/>
+      <stop offset="100%" stop-color="#d0ebff"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#sky)"/>
+  <circle cx="110" cy="70" r="24" fill="#fff" opacity="0.85"/>
+  <circle cx="135" cy="64" r="28" fill="#fff" opacity="0.85"/>
+  <circle cx="160" cy="70" r="22" fill="#fff" opacity="0.85"/>
+  <rect x="0" y="345" width="640" height="55" fill="#51cf66"/>
+
+  <!-- Hero Tower -->
+  <rect x="70" y="235" width="120" height="110" rx="8" fill="#dee2e6" stroke="#343a40" stroke-width="4"/>
+  <polygon points="56,238 130,175 204,238" fill="#228be6" stroke="#1864ab" stroke-width="4"/>
+  <circle cx="130" cy="292" r="20" fill="#ffe8cc" stroke="#212529" stroke-width="3"/>
+  <path d="M110,290 A20,20 0 0,1 150,290 Z" fill="#adb5bd" stroke="#212529" stroke-width="3"/>
+  <rect x="98" y="246" width="64" height="24" rx="6" fill="#228be6" stroke="#fff" stroke-width="2.5"/>
+  <text x="130" y="263" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="15" fill="#fff">15</text>
+
+  <!-- Enemy Tower -->
+  <rect x="330" y="105" width="220" height="240" rx="10" fill="#adb5bd" stroke="#343a40" stroke-width="4"/>
+  <polygon points="316,108 440,42 564,108" fill="#e03131" stroke="#212529" stroke-width="4"/>
+
+  <!-- Floor 3 Boss + Princess -->
+  <rect x="344" y="116" width="192" height="66" rx="8" fill="#fff0f6" stroke="#495057" stroke-width="2.5"/>
+  <circle cx="406" cy="154" r="18" fill="#ae3ec9" stroke="#212529" stroke-width="3"/>
+  <rect x="380" y="120" width="52" height="20" rx="6" fill="#e03131" stroke="#fff" stroke-width="2"/>
+  <text x="406" y="135" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="13" fill="#fff">99</text>
+  <polygon points="492,144 478,172 506,172" fill="#f06595" stroke="#212529" stroke-width="2"/>
+  <circle cx="492" cy="136" r="9" fill="#ffe8cc" stroke="#212529" stroke-width="2"/>
+
+  <!-- Floor 2 x2 Potion -->
+  <rect x="344" y="192" width="192" height="66" rx="8" fill="#fff9db" stroke="#495057" stroke-width="2.5"/>
+  <rect x="408" y="208" width="64" height="34" rx="10" fill="#228be6" stroke="#fff" stroke-width="2.5"/>
+  <text x="440" y="231" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="18" fill="#fff">×2</text>
+
+  <!-- Floor 1 Goblin -->
+  <rect x="344" y="268" width="192" height="66" rx="8" fill="#fff9db" stroke="#495057" stroke-width="2.5"/>
+  <circle cx="440" cy="306" r="17" fill="#82c91e" stroke="#212529" stroke-width="3"/>
+  <rect x="414" y="272" width="52" height="20" rx="6" fill="#e03131" stroke="#fff" stroke-width="2"/>
+  <text x="440" y="287" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="13" fill="#fff">10</text>
+
+  <!-- Arrow -->
+  <path d="M210,290 Q270,240 322,290" fill="none" stroke="#ffd43b" stroke-width="7" stroke-linecap="round"/>
+  <polygon points="328,296 310,294 322,278" fill="#ffd43b"/>
+</svg>

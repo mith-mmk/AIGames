@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="スマホの広告でよく見る数字タワーバトルを、ポップ＆コミカルに遊べる算数パズルゲーム。">
+    <title>AI Games - あの広告のタワー勇者</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/cm-tower.css">
+</head>
+<body>
+    <header>
+        <h1>あの広告のタワー勇者</h1>
+    </header>
+    <main class="tower-main">
+        <section class="tower-hud" aria-label="ゲーム情報">
+            <div class="hud-top">
+                <div class="hud-title-wrap">
+                    <span class="badge-mode">数字タワーバトル</span>
+                    <h2 id="stageTitle">1. まずは小さい敵から！</h2>
+                </div>
+                <div class="hud-stats">
+                    <div class="stat-pill stat-power">勇者パワー <strong id="powerValue">5</strong></div>
+                    <div class="stat-pill">手数 <strong id="movesValue">0</strong></div>
+                    <div class="stat-pill">最高記録 <strong id="bestWaveValue">WAVE 1</strong></div>
+                </div>
+            </div>
+            <div class="hud-selectors">
+                <label>モード
+                    <select id="modeSelect">
+                        <option value="stages" selected>ステージ（全12面）</option>
+                        <option value="endless">エンドレス</option>
+                    </select>
+                </label>
+                <label>ステージ選択
+                    <select id="stageSelect"></select>
+                </label>
+            </div>
+        </section>
+
+        <div class="canvas-frame">
+            <canvas id="towerCanvas" width="960" height="600" aria-label="あの広告のタワー勇者 ゲーム盤面"></canvas>
+        </div>
+
+        <p id="gameMessage" class="game-message" role="status" aria-live="polite">勇者をドラッグするか部屋をクリックして攻略しよう！</p>
+
+        <div class="tower-controls">
+            <button id="undoButton" type="button" disabled>↶ 1手戻す (Z)</button>
+            <button id="retryButton" type="button">↻ やり直し (R)</button>
+            <button id="hintButton" type="button">💡 ヒント (H)</button>
+            <button id="muteButton" type="button">🔊 音ON (M)</button>
+            <button id="nextButton" type="button" class="btn-next" hidden>次のステージへ →</button>
+        </div>
+
+        <section class="tower-guide" aria-label="遊び方">
+            <h3>遊び方</h3>
+            <ul>
+                <li><strong>ルール：</strong>勇者の数字が敵より<strong>大きい</strong>と勝利して敵の数字を吸収！ <strong>同じ数字以下は敗北</strong>になります。</li>
+                <li><strong>操作：</strong>勇者を部屋へドラッグ＆ドロップ、または部屋を直接クリック／タップで突撃！</li>
+                <li><strong>ギミック：</strong>計算アイテム（<code>+</code> <code>-</code> <code>×</code> <code>÷</code>）、カギ＆施錠部屋、1部屋2連戦、タワー制圧合体、ボス部屋ロック！</li>
+            </ul>
+        </section>
+
+        <p><a href="./" class="back">戻る</a></p>
+    </main>
+    <footer>
+        <p>&copy; 2025-2026 MITH@mmk</p>
+    </footer>
+    <script src="./js/cm-tower-core.js"></script>
+    <script src="./js/cm-tower.js"></script>
+</body>
+</html>
