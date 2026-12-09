@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="8×8の盤で石を挟んで反転させるリバーシ。CPU対戦・2人対戦ができます。">
+    <title>リバーシ</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/reversi.css">
+</head>
+<body>
+<header>
+    <h1>リバーシ</h1>
+</header>
+<main>
+    <div class="reversi-wrap">
+        <div class="scoreboard" aria-label="現在のスコア">
+            <span class="score-item"><span class="disc-dot disc-black" aria-hidden="true"></span>黒 <strong id="blackScore">2</strong></span>
+            <span id="turnLabel" class="turn-label">黒の手番</span>
+            <span class="score-item"><span class="disc-dot disc-white" aria-hidden="true"></span>白 <strong id="whiteScore">2</strong></span>
+        </div>
+        <canvas id="reversiCanvas" width="640" height="640" aria-label="リバーシの盤面。クリックして石を置きます"></canvas>
+        <p id="gameMessage" class="game-message" role="status" aria-live="polite">黒の手番です</p>
+        <div class="controls">
+            <label>対戦相手
+                <select id="modeSelect">
+                    <option value="cpu-black" selected>CPU対戦（黒）</option>
+                    <option value="cpu-white">CPU対戦（白）</option>
+                    <option value="two-player">2人対戦</option>
+                </select>
+            </label>
+            <label>CPUの強さ
+                <select id="levelSelect">
+                    <option value="1" selected>初級</option>
+                    <option value="2">中級</option>
+                </select>
+            </label>
+            <button id="undoButton" type="button" disabled>待った</button>
+            <button id="restartButton" type="button">最初から</button>
+        </div>
+    </div>
+    <script src="./js/reversi.js"></script>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+</body>
+</html>
