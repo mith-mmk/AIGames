@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Canvasだけで描くレイキャスティングFPS。迷宮の鍵を探し、敵を避けて出口ポータルへ進みます。">
+    <title>深層迷宮レイカー</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/raycast-maze.css">
+</head>
+<body>
+<header>
+    <h1>深層迷宮レイカー</h1>
+</header>
+<main>
+    <p class="lead">各フロアの鍵を手に入れて出口ポータルへ。敵に見つかると追ってきます。弾薬と体力は拾えます。</p>
+    <div class="game-shell">
+        <canvas id="gameCanvas" width="640" height="360" aria-label="3D迷宮ゲーム画面"></canvas>
+        <div id="deathOverlay" class="overlay hidden">
+            <h2>力尽きた…</h2>
+            <p>スコアは300点減りますが、現在フロアから再開できます。</p>
+            <button id="restartFloorButton" type="button">現在フロアから再開</button>
+        </div>
+        <div id="pauseOverlay" class="overlay hidden">
+            <h2>一時停止中</h2>
+            <p><kbd>P</kbd> キーでも再開できます。</p>
+            <button id="resumeButton" type="button">再開</button>
+        </div>
+        <div id="clearOverlay" class="overlay hidden">
+            <h2>全フロア制覇！</h2>
+            <p id="finalStats"></p>
+            <button id="restartRunButton" type="button">もう一度挑戦</button>
+        </div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <div class="hud" aria-label="ステータス">
+        <span class="hud-floor" id="floorLabel">第1層 石窟</span>
+        <span id="keyStatus" class="key-status">鍵 未入手</span>
+        <span>経過 <strong id="timeText">00:00</strong></span>
+        <span>倒した敵 <strong id="killsText">0</strong></span>
+    </div>
+    <div class="hud">
+        <span class="stat">
+            <span>体力 <strong id="hpText">100</strong></span>
+            <span class="hp-track"><span id="hpBar" class="hp-fill"></span></span>
+        </span>
+        <span>弾薬 <strong id="ammoText">28</strong></span>
+        <span>スコア <strong id="scoreText">0</strong></span>
+    </div>
+    <div class="controls">
+        <button id="restartButton" type="button">最初から</button>
+        <button id="pauseButton" type="button">一時停止</button>
+        <button id="minimapButton" type="button" aria-pressed="false">ミニマップ OFF</button>
+        <button id="muteButton" type="button" aria-pressed="false">サウンド ON</button>
+    </div>
+    <div class="touch-controls" aria-label="タッチ操作">
+        <button type="button" data-control="left">左旋回</button>
+        <button type="button" data-control="forward">前進</button>
+        <button type="button" data-control="right">右旋回</button>
+        <button type="button" data-control="fire" class="fire-button">発射</button>
+    </div>
+    <p class="help">
+        操作：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動／<kbd>←</kbd><kbd>→</kbd> 旋回／
+        <kbd>Space</kbd> 発射（画面クリックでも発射）／画面ドラッグで視点／<kbd>M</kbd> ミニマップ／<kbd>P</kbd> 一時停止
+    </p>
+    <script type="module" src="./js/raycast-maze-app.mjs"></script>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+</body>
+</html>
