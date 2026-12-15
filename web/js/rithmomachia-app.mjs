@@ -57,6 +57,7 @@ export class RithmomachiaGame {
         this.pieceGroup = null;
         this.pieceMeshes = new Map();
         this.labelCache = new Map();
+        this.layerLabelCache = new Map();
         this.geoCache = new Map();
         this.selectedA = null;
         this.selectedB = null;
@@ -256,6 +257,44 @@ export class RithmomachiaGame {
         return texture;
     }
 
+    layerLabelTexture(shape, value) {
+        const key = shape + ":" + value;
+        let texture = this.layerLabelCache.get(key);
+        if (texture) return texture;
+        const THREE = this.THREE;
+        const canvas = document.createElement("canvas");
+        canvas.width = 160;
+        canvas.height = 88;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ecdcb2";
+        ctx.fillRect(2, 2, 156, 84);
+        ctx.strokeStyle = "#7a4a21";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(4, 4, 152, 80);
+        ctx.fillStyle = "#8a6a3b";
+        ctx.beginPath();
+        if (shape === "round") {
+            ctx.arc(34, 44, 15, 0, Math.PI * 2);
+        } else if (shape === "square") {
+            ctx.rect(20, 30, 28, 28);
+        } else {
+            ctx.moveTo(18, 58);
+            ctx.lineTo(50, 58);
+            ctx.lineTo(34, 28);
+            ctx.closePath();
+        }
+        ctx.fill();
+        ctx.fillStyle = "#3a2314";
+        ctx.font = "700 44px Georgia, 'Times New Roman', serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(value), 58, 47);
+        texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        this.layerLabelCache.set(key, texture);
+        return texture;
+    }
+
     shapeGeometry(shape, scale) {
         const THREE = this.THREE;
         const key = shape + ":" + scale.toFixed(2);
@@ -303,6 +342,16 @@ export class RithmomachiaGame {
                     mesh.receiveShadow = true;
                     mesh.userData.pieceId = piece.id;
                     group.add(mesh);
+                    const frontZ = part.shape === "round" ? 0.37 * scale
+                        : part.shape === "square" ? 0.30 * scale : 0.28 * scale;
+                    const layerLabel = new THREE.Mesh(
+                        new THREE.PlaneGeometry(0.44, 0.24),
+                        new THREE.MeshBasicMaterial({ map: this.layerLabelTexture(part.shape, part.value), transparent: true })
+                    );
+                    layerLabel.rotation.x = -0.62;
+                    layerLabel.position.set(0, y + 0.1, frontZ);
+                    layerLabel.userData.pieceId = piece.id;
+                    group.add(layerLabel);
                     y += 0.17;
                 });
                 const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.48, 0.09, 28), trimMaterial);
@@ -718,7 +767,12 @@ export class RithmomachiaGame {
         this.syncHighlights();
         this.playTone(540, 0.06, 0.08);
         const piece = pieceById(this.state, pieceId);
-        if (piece) {
+        if (piece && piece.shape === "pyramid") {
+            const shapeJa = { round: "丸", triangle: "三角", square: "四角" };
+            const desc = [...piece.parts].sort((a, b) => b.value - a.value)
+                .map((part) => shapeJa[part.shape] + part.value).join("＋");
+            this.setMessage("ピラミッド" + piece.value + "（" + desc + "）を選択。金の点＝移動先、赤い輪＝獲れる相手です。");
+        } else if (piece) {
             this.setMessage("駒 " + piece.value + " を選択。金の点＝移動先、赤い輪＝獲れる相手です。");
         }
     }

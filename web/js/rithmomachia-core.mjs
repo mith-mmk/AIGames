@@ -125,7 +125,7 @@ function moveKinds(piece) {
     for (const shape of shapesOf(piece)) {
         if (shape === "round") kinds.push({ steps: 1, diagonal: true, slide: false });
         else if (shape === "triangle") kinds.push({ steps: 2, diagonal: false, slide: false });
-        else if (shape === "square") kinds.push({ steps: 3, diagonal: false, slide: true });
+        else if (shape === "square") kinds.push({ steps: 3, diagonal: false, slide: false });
     }
     return kinds;
 }
@@ -195,11 +195,13 @@ function captureActionsFor(state, player) {
         (reachByPiece.get(piece.id) || []).some((sq) => sq.x === target.x && sq.y === target.y);
     for (const victim of foes) {
         const direct = [];
+        const meetingPairs = new Set();
         for (const attacker of friends) {
             if (!canReach(attacker, victim)) continue;
             if (attacker.value === victim.value) {
                 actions.push({ kind: "capture", pieceId: attacker.id, partnerId: null, targetId: victim.id, method: "meeting" });
                 direct.push(attacker);
+                meetingPairs.add(attacker.id + "->" + victim.id);
             }
         }
         if (!state.variant.beginner) {
@@ -211,7 +213,10 @@ function captureActionsFor(state, player) {
                         if (!inBoard(tx, ty)) break;
                         const occupant = pieceAt(state, tx, ty);
                         if (occupant) {
-                            if (occupant.id === victim.id && attacker.value * dist === victim.value && attacker.value < victim.value) {
+                            // Assault: attacker value times the number of vacant
+                            // squares between the pieces equals the victim value.
+                            if (occupant.id === victim.id && attacker.value * (dist - 1) === victim.value &&
+                                attacker.value < victim.value && !meetingPairs.has(attacker.id + "->" + victim.id)) {
                                 actions.push({ kind: "capture", pieceId: attacker.id, partnerId: null, targetId: victim.id, method: "assault" });
                             }
                             break;
@@ -249,10 +254,12 @@ export function legalActions(state) {
     return actions;
 }
 
-function isProperProgression(a, b, c) {
-    if (a + c === 2 * b) return true;
-    if (b * b === a * c) return true;
-    return 2 * a * c === b * (a + c);
+function progressionTypes(a, b, c) {
+    const types = [];
+    if (a + c === 2 * b) types.push("A");
+    if (b * b === a * c) types.push("G");
+    if (2 * a * c === b * (a + c)) types.push("H");
+    return types;
 }
 
 function checkProperWin(state, player) {
@@ -261,17 +268,21 @@ function checkProperWin(state, player) {
     for (const dir of dirs) {
         for (let x = 0; x < BOARD_W; x += 1) {
             for (let y = 0; y < BOARD_H; y += 1) {
-                const triple = [];
-                for (let step = 0; step < 3; step += 1) {
+                const line = [];
+                for (let step = 0; step < 4; step += 1) {
                     const piece = pieceAt(state, x + dir.dx * step, y + dir.dy * step);
-                    if (!piece || piece.owner !== player || !inEnemyHalf(piece)) {
-                        triple.length = 0;
-                        break;
-                    }
-                    triple.push(piece.value);
+                    if (!piece || piece.owner !== player || !inEnemyHalf(piece)) break;
+                    line.push(piece.value);
                 }
-                if (triple.length === 3 && isProperProgression(triple[0], triple[1], triple[2])) {
-                    return true;
+                if (line.length >= 3) {
+                    const first = progressionTypes(line[0], line[1], line[2]);
+                    if (first.includes("A")) return true; // Victoria magna
+                    if (line.length === 4) {
+                        const second = progressionTypes(line[1], line[2], line[3]);
+                        const differs = first.some((t) => !second.includes(t)) ||
+                            second.some((t) => !first.includes(t));
+                        if (first.length > 0 && second.length > 0 && differs) return true; // major / excellentissima
+                    }
                 }
             }
         }

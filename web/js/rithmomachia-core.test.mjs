@@ -48,7 +48,7 @@ test("rounds move diagonally one step only", () => {
     assert.deepEqual(dests.sort(), ["2,6", "2,8", "4,6", "4,8"]);
 });
 
-test("triangles leap exactly two orthogonally; squares slide exactly three", () => {
+test("triangles leap exactly two orthogonally; squares leap exactly three", () => {
     const state = bareState();
     const tri = addPiece(state, "triangle", 5, 1, 3, 7);
     addPiece(state, "round", 9, 2, 0, 15);
@@ -58,10 +58,10 @@ test("triangles leap exactly two orthogonally; squares slide exactly three", () 
 
     const state2 = bareState();
     const sq = addPiece(state2, "square", 15, 1, 0, 7);
-    addPiece(state2, "round", 3, 2, 2, 7); // blocks the eastward slide at distance 2
+    addPiece(state2, "round", 3, 2, 2, 7); // intervening piece is leapt over
     addPiece(state2, "round", 9, 2, 7, 15);
     const sqDests = reachableSquares(state2, sq).map((d) => d.x + "," + d.y).sort();
-    assert.deepEqual(sqDests, ["0,10", "0,4"]);
+    assert.deepEqual(sqDests, ["0,10", "0,4", "3,7"]);
 });
 
 test("meeting capture converts the equal-value victim", () => {
@@ -82,7 +82,7 @@ test("meeting capture converts the equal-value victim", () => {
 test("assault captures by value times distance along a clear line", () => {
     const state = bareState();
     const attacker = addPiece(state, "triangle", 3, 1, 4, 4);
-    const victim = addPiece(state, "square", 6, 2, 4, 6);
+    const victim = addPiece(state, "square", 6, 2, 4, 7); // two vacant squares between: 3 x 2 = 6
     state.turn = 1;
     const capture = legalActions(state).find((a) => a.kind === "capture" && a.method === "assault");
     assert.ok(capture);
@@ -131,6 +131,31 @@ test("proper victory by arithmetic progression in enemy territory", () => {
     assert.ok(step);
     const next = applyAction(state, step);
     assert.equal(next.winner, 1);
+});
+
+test("geometric-only triple is not a proper victory, mixed quad is", () => {
+    const gpOnly = bareState();
+    addPiece(gpOnly, "round", 2, 1, 1, 10);
+    addPiece(gpOnly, "round", 4, 1, 2, 10);
+    addPiece(gpOnly, "round", 8, 1, 3, 10);
+    const spareA = addPiece(gpOnly, "round", 4, 1, 0, 0);
+    addPiece(gpOnly, "round", 9, 2, 7, 15);
+    gpOnly.turn = 1;
+    const stepA = legalActions(gpOnly).find((a) => a.kind === "move" && a.pieceId === spareA.id);
+    assert.ok(stepA);
+    assert.equal(applyAction(gpOnly, stepA).winner, 0);
+
+    const major = bareState();
+    addPiece(major, "round", 3, 1, 1, 10);
+    addPiece(major, "round", 6, 1, 2, 10);
+    addPiece(major, "round", 12, 1, 3, 10);
+    addPiece(major, "round", 18, 1, 4, 10);
+    const spareB = addPiece(major, "round", 4, 1, 0, 0);
+    addPiece(major, "round", 9, 2, 7, 15);
+    major.turn = 1;
+    const stepB = legalActions(major).find((a) => a.kind === "move" && a.pieceId === spareB.id);
+    assert.ok(stepB);
+    assert.equal(applyAction(major, stepB).winner, 1);
 });
 
 test("de corpore win at six captures", () => {
