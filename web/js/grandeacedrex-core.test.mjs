@@ -9,7 +9,8 @@ import {
     isInCheck,
     legalMoves,
     rollDiceType,
-    passDiceTurn
+    passDiceTurn,
+    signatureOf
 } from "./grandeacedrex-core.mjs";
 import { createRng } from "./medieval-util.mjs";
 
@@ -153,6 +154,31 @@ test("hell AI captures a free rook", () => {
     state.turn = 1;
     const move = chooseAiMove(state, "hell", createRng(6));
     assert.equal(move.to, indexOf(5, 9));
+});
+
+test("threefold repetition is a draw", () => {
+    const state = emptyState();
+    put(state, "king", 1, 0, 0);
+    put(state, "rook", 1, 5, 5);
+    put(state, "king", 2, 11, 11);
+    put(state, "rook", 2, 6, 6);
+    state.turn = 1;
+    state.history = [signatureOf(state)];
+    state.quietPlies = 0;
+    const shuttle = (s, from, to) => {
+        const move = legalMoves(s).find((m) => m.from === indexOf(from[0], from[1]) && m.to === indexOf(to[0], to[1]));
+        assert.ok(move, "expected shuttle move " + from + "->" + to);
+        return applyMove(s, move);
+    };
+    let s = state;
+    for (let cycle = 0; cycle < 2 && s.winner === 0; cycle += 1) {
+        s = shuttle(s, [5, 5], [5, 6]);
+        s = shuttle(s, [6, 6], [6, 7]);
+        s = shuttle(s, [5, 6], [5, 5]);
+        s = shuttle(s, [6, 7], [6, 6]);
+    }
+    assert.equal(s.winner, -1);
+    assert.equal(legalMoves(s).length, 0);
 });
 
 test("unknown variant is rejected", () => {

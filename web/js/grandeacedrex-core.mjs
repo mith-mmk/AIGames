@@ -51,13 +51,40 @@ export function createGame(variantId) {
             if (x >= 1 && x <= 10) place("pawn", 2, x, y);
         }
     }
-    return {
+    const initial = {
         variant,
         board,
         turn: 1,
         diceType: null,
-        winner: 0
+        winner: 0,
+        history: [],
+        quietPlies: 0
     };
+    initial.history = [signatureOf(initial)];
+    return initial;
+}
+
+export function signatureOf(state) {
+    let sig = state.turn + "|" + (state.diceType || "-") + "|";
+    for (const piece of state.board) {
+        if (!piece) {
+            sig += ".";
+        } else {
+            sig += piece.player + piece.type[0] + (piece.type === "king" && piece.moved ? "m" : "") + ",";
+        }
+    }
+    return sig;
+}
+
+const QUIET_LIMIT = 100;
+
+function repetitionDraw(state) {
+    const sig = signatureOf(state);
+    let count = 0;
+    for (const entry of state.history) {
+        if (entry === sig) count += 1;
+    }
+    return count >= 3 || (state.quietPlies || 0) >= QUIET_LIMIT;
 }
 
 function cloneState(state) {
@@ -66,7 +93,9 @@ function cloneState(state) {
         board: state.board.map((piece) => (piece ? { ...piece } : null)),
         turn: state.turn,
         diceType: state.diceType,
-        winner: state.winner
+        winner: state.winner,
+        history: state.history ? [...state.history] : [],
+        quietPlies: state.quietPlies || 0
     };
 }
 
@@ -264,6 +293,9 @@ export function rollDiceType(state, rng) {
 export function applyMove(state, move) {
     const next = cloneState(state);
     const mover = next.turn;
+    const movedPiece = state.board[move.from];
+    const isPawnMove = !!movedPiece && movedPiece.type === "pawn";
+    const isCapture = !!state.board[move.to];
     applyOnBoard(next, move);
     next.diceType = null;
     const foe = opponent(mover);
@@ -277,6 +309,11 @@ export function applyMove(state, move) {
     if (foeMoves.length === 0) {
         next.winner = mover; // checkmate or stalemate: the mover wins
     }
+    if (!next.winner) {
+        next.quietPlies = (isCapture || isPawnMove) ? 0 : (next.quietPlies || 0) + 1;
+        next.history = [...next.history, signatureOf(next)];
+        if (repetitionDraw(next)) next.winner = -1; // threefold repetition / quiet limit: draw
+    }
     return next;
 }
 
@@ -284,10 +321,14 @@ export function passDiceTurn(state) {
     const next = cloneState(state);
     next.diceType = null;
     next.turn = opponent(next.turn);
+    next.quietPlies = (next.quietPlies || 0) + 1;
+    next.history = [...next.history, signatureOf(next)];
+    if (!next.winner && repetitionDraw(next)) next.winner = -1;
     return next;
 }
 
 function evaluateFor(state, rootPlayer) {
+    if (state.winner === -1) return 0;
     if (state.winner) return state.winner === rootPlayer ? MATE : -MATE;
     let score = 0;
     for (const piece of state.board) {
@@ -307,6 +348,7 @@ function orderMoves(state, moves) {
 }
 
 function search(state, rootPlayer, depth, alpha, beta) {
+    if (state.winner === -1) return 0;
     if (state.winner) return state.winner === rootPlayer ? MATE + depth : -(MATE + depth);
     if (depth <= 0) return evaluateFor(state, rootPlayer);
     let moves = legalMoves(state);

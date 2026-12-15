@@ -420,9 +420,11 @@ export class GrandeAcedrexGame {
         const checkText = !state.winner && isInCheck(state, state.turn)
             ? (state.turn === this.humanSide ? "（王手がかかっています！）" : "（相手の王に王手！）")
             : "";
-        const turnLabel = state.winner
-            ? (state.winner === this.humanSide ? "あなたの勝利です" : "相手の勝利です")
-            : (state.turn === this.humanSide ? "あなたの番です" : "相手の番です");
+        const turnLabel = state.winner === -1
+            ? "引き分けです"
+            : state.winner
+                ? (state.winner === this.humanSide ? "あなたの勝利です" : "相手の勝利です")
+                : (state.turn === this.humanSide ? "あなたの番です" : "相手の番です");
         setText(ui.statusText, (diceText ? diceText + "｜" : "") + turnLabel + checkText);
         if (message) setText(ui.gameMessage, message);
         this.updateControls();
@@ -613,6 +615,11 @@ export class GrandeAcedrexGame {
 
     finishGame() {
         this.syncHighlights();
+        if (this.state.winner === -1) {
+            this.playTone(440, 0.18, 0.1);
+            this.syncHUD("引き分けです（千日手）。もう一局どうぞ。");
+            return;
+        }
         if (this.state.winner === this.humanSide) {
             this.playTone(659, 0.12, 0.12);
             this.playTone(880, 0.2, 0.12);
