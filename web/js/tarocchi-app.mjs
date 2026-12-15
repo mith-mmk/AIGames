@@ -58,7 +58,7 @@ export class TarocchiGame {
         this.trickMeshes = [];
         this.talonMeshes = [];
         this.selectedTalonId = null;
-        this.cam = { azimuth: 0, baseAzimuth: 0, elevation: 0.95, distance: 14 };
+        this.cam = { azimuth: 0, baseAzimuth: 0, elevation: 0.95, distance: 15 };
         this.dragging = false;
         this.dragMoved = false;
         this.lastX = 0;
@@ -242,21 +242,41 @@ export class TarocchiGame {
 
     handPose(seat, slot, total) {
         // Seats sit around the table centre; card tops point to the centre.
+        // Large hands use two rows (front row low, back row raised toward
+        // the centre) so buried cards stay readable and clickable.
         const angle = this.seatAngle(seat);
         const dirX = Math.cos(angle);
         const dirZ = Math.sin(angle);
         const tangentX = -dirZ;
         const tangentZ = dirX;
-        const radius = seat === this.humanSeat ? 4.0 : 4.3;
-        // Opponent hands render as neat face-down stacks; only the human
-        // hand fans out so every card stays clickable.
-        const spread = seat === this.humanSeat ? Math.min(6.4, total * 0.5) : total * 0.03;
-        const along = total <= 1 ? 0 : -spread / 2 + slot * (spread / (total - 1));
-        const fan = seat === this.humanSeat && total > 1 ? (slot / (total - 1) - 0.5) * 0.5 : 0;
+        const isHuman = seat === this.humanSeat;
+        let radius = isHuman ? 4.0 : 4.3;
+        let along = 0;
+        let fan = 0;
+        let yLift = 0;
+        if (isHuman && total > 14) {
+            const frontCount = Math.ceil(total / 2);
+            const backRow = slot >= frontCount;
+            const inRow = backRow ? slot - frontCount : slot;
+            const rowTotal = backRow ? total - frontCount : frontCount;
+            const spread = Math.min(8.4, rowTotal * 0.66);
+            along = rowTotal <= 1 ? 0 : -spread / 2 + inRow * (spread / (rowTotal - 1));
+            fan = rowTotal <= 1 ? 0 : (inRow / (rowTotal - 1) - 0.5) * 0.4;
+            radius += backRow ? -0.62 : 0.38;
+            yLift = backRow ? 0.24 : 0;
+        } else if (isHuman) {
+            const spread = Math.min(6.4, total * 0.5);
+            along = total <= 1 ? 0 : -spread / 2 + slot * (spread / (total - 1));
+            fan = total > 1 ? (slot / (total - 1) - 0.5) * 0.5 : 0;
+        } else {
+            const spread = total * 0.03;
+            along = total <= 1 ? 0 : -spread / 2 + slot * (spread / (total - 1));
+        }
         return {
             x: dirX * radius + tangentX * along,
             z: dirZ * radius + tangentZ * along,
-            rotY: Math.PI / 2 - angle + fan
+            rotY: Math.PI / 2 - angle + fan,
+            yLift
         };
     }
 
@@ -288,7 +308,7 @@ export class TarocchiGame {
                 const card = hand[slot];
                 const pose = this.handPose(seat, slot, hand.length);
                 const lifted = seat === this.humanSeat && legalIds.has(card.id) ? 0.1 : 0.04;
-                mesh.position.set(pose.x, lifted + slot * 0.003, pose.z);
+                mesh.position.set(pose.x, lifted + (pose.yLift || 0) + slot * 0.003, pose.z);
                 mesh.rotation.set(0, pose.rotY, 0);
                 this.setCardFace(mesh, seat === this.humanSeat ? card : null);
                 mesh.visible = true;

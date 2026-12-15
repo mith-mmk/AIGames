@@ -233,70 +233,183 @@ function paintPips(ctx, card) {
     });
 }
 
+function courtRole(card) {
+    if (card.court === "king" || card.court === "rey" || card.rank === 14) return "king";
+    if (card.court === "queen" || card.rank === 13) return "queen";
+    if (card.court === "knight" || card.court === "caballo" || card.rank === 12) return "knight";
+    return "jack";
+}
+
+function courtLetter(card) {
+    return { king: "K", queen: "Q", knight: "C", jack: "J" }[courtRole(card)];
+}
+
+function courtLabelJa(card) {
+    return { king: "王", queen: "女王", knight: "騎士", jack: "下僕" }[courtRole(card)];
+}
+
 function paintCourt(ctx, card) {
     const suit = suitById(card.suit);
     const cx = CARD_W / 2;
-    const headwear = card.court || (card.rank === 10 ? "sota" : card.rank === 11 ? "caballo" : card.rank === 12 ? "rey" : "jack");
+    const role = courtRole(card);
+    const ink = "#3a2314";
+    if (role === "queen") {
+        ctx.fillStyle = "#f2e7c9";
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, 104, 42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    }
     ctx.fillStyle = suit.color;
-    ctx.strokeStyle = "#3a2314";
+    ctx.strokeStyle = ink;
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(cx - 58, CARD_H - 78);
-    ctx.lineTo(cx - 34, 158);
-    ctx.lineTo(cx + 34, 158);
-    ctx.lineTo(cx + 58, CARD_H - 78);
+    ctx.moveTo(cx - 66, 305);
+    ctx.lineTo(cx - 38, 152);
+    ctx.lineTo(cx + 38, 152);
+    ctx.lineTo(cx + 66, 305);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
     ctx.strokeStyle = "#b8860b";
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(cx - 34, 158);
-    ctx.lineTo(cx - 48, CARD_H - 92);
-    ctx.moveTo(cx + 34, 158);
-    ctx.lineTo(cx + 48, CARD_H - 92);
+    ctx.moveTo(cx - 38, 152);
+    ctx.lineTo(cx, 178);
+    ctx.lineTo(cx + 38, 152);
     ctx.stroke();
-    ctx.fillStyle = "#e8c39a";
-    ctx.strokeStyle = "#3a2314";
+    ctx.fillStyle = "#b8860b";
+    ctx.fillRect(cx - 52, 214, 104, 11);
     ctx.beginPath();
-    ctx.arc(cx, 128, 27, 0, Math.PI * 2);
+    ctx.moveTo(cx - 26, 244);
+    ctx.lineTo(cx, 262);
+    ctx.lineTo(cx + 26, 244);
+    ctx.stroke();
+    if (role === "queen") {
+        ctx.fillStyle = "#6e4520";
+        ctx.fillRect(cx - 44, 118, 16, 62);
+        ctx.fillRect(cx + 28, 118, 16, 62);
+    }
+    ctx.fillStyle = "#e8c39a";
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(cx, 112, 33, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "#3a2314";
-    ctx.fillRect(cx - 34, 158, 68, 10);
-    if (headwear === "rey" || headwear === "king" || headwear === "queen") {
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    ctx.arc(cx - 11, 110, 3.4, 0, Math.PI * 2);
+    ctx.arc(cx + 11, 110, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, 122, 9, 0.25, Math.PI - 0.25);
+    ctx.stroke();
+    if (role === "king") {
+        ctx.fillStyle = "#5a3a20";
+        ctx.beginPath();
+        ctx.moveTo(cx - 24, 126);
+        ctx.quadraticCurveTo(cx, 162, cx + 24, 126);
+        ctx.closePath();
+        ctx.fill();
         ctx.fillStyle = "#b8860b";
-        ctx.fillRect(cx - 30, 82, 60, 18);
-        for (let i = -1; i <= 1; i += 1) {
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 3;
+        ctx.fillRect(cx - 44, 62, 88, 24);
+        ctx.strokeRect(cx - 44, 62, 88, 24);
+        for (const off of [-30, 0, 30]) {
             ctx.beginPath();
-            ctx.moveTo(cx + i * 22 - 8, 84);
-            ctx.lineTo(cx + i * 22, 62);
-            ctx.lineTo(cx + i * 22 + 8, 84);
+            ctx.moveTo(cx + off - 11, 64);
+            ctx.lineTo(cx + off, 36);
+            ctx.lineTo(cx + off + 11, 64);
+            ctx.closePath();
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(cx + off, 32, 6, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    } else if (role === "queen") {
+        ctx.fillStyle = "#b8860b";
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 3;
+        ctx.fillRect(cx - 32, 70, 64, 18);
+        ctx.strokeRect(cx - 32, 70, 64, 18);
+        for (const off of [-20, 0, 20]) {
+            ctx.beginPath();
+            ctx.moveTo(cx + off - 8, 72);
+            ctx.lineTo(cx + off, 52);
+            ctx.lineTo(cx + off + 8, 72);
             ctx.closePath();
             ctx.fill();
         }
-    } else if (headwear === "knight" || headwear === "caballo") {
+    } else if (role === "knight") {
         ctx.fillStyle = "#8b8f94";
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.arc(cx, 112, 30, Math.PI, 0);
+        ctx.arc(cx, 108, 37, Math.PI, 0);
+        ctx.closePath();
         ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx, 71);
+        ctx.lineTo(cx, 104);
+        ctx.stroke();
+        ctx.save();
+        ctx.translate(cx + 34, 62);
+        ctx.rotate(-0.7);
         ctx.fillStyle = suit.color;
-        ctx.fillRect(cx + 18, 66, 8, 34);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 13, 30, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = "#a98a5f";
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cx - 54, 246);
+        ctx.lineTo(cx - 52, 214);
+        ctx.lineTo(cx - 28, 200);
+        ctx.lineTo(cx - 16, 182);
+        ctx.lineTo(cx - 6, 200);
+        ctx.lineTo(cx + 8, 220);
+        ctx.lineTo(cx + 12, 252);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = ink;
+        ctx.beginPath();
+        ctx.arc(cx - 24, 214, 3.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#3a2314";
+        for (let i = 0; i < 3; i += 1) {
+            ctx.beginPath();
+            ctx.moveTo(cx - 4 + i * 2, 204 + i * 14);
+            ctx.lineTo(cx + 12 + i * 2, 216 + i * 14);
+            ctx.lineTo(cx - 8 + i * 2, 220 + i * 14);
+            ctx.closePath();
+            ctx.fill();
+        }
     } else {
         ctx.fillStyle = suit.color;
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.arc(cx, 104, 28, Math.PI * 1.05, Math.PI * 1.95);
+        ctx.arc(cx, 102, 38, Math.PI * 1.02, Math.PI * 1.98);
+        ctx.closePath();
         ctx.fill();
+        ctx.stroke();
+        ctx.fillRect(cx - 44, 98, 88, 10);
     }
-    drawSuitGlyph(ctx, card.suit, cx + 62, 258, 44, false);
+    drawSuitGlyph(ctx, card.suit, cx + 68, role === "knight" ? 248 : 222, role === "knight" ? 42 : 56, false);
     ctx.fillStyle = "#5a3418";
-    ctx.font = "700 26px Georgia, 'Times New Roman', serif";
+    ctx.font = "700 32px Georgia, 'Times New Roman', serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
-    const courtLabel = card.kind === "court" && card.court
-        ? (TAROT_COURTS.find((c) => c.id === card.court) || {}).label || ""
-        : headwear === "rey" ? "王" : headwear === "caballo" ? "騎士" : "下僕";
-    ctx.fillText(courtLabel, cx, CARD_H - 58);
+    ctx.fillText(courtLabelJa(card), cx, CARD_H - 62);
 }
 
 function paintTrumpIcon(ctx, trump) {
@@ -529,8 +642,8 @@ export function makeCardFaceTexture(THREE, card) {
         paintFool(ctx);
     } else if (card.kind === "court") {
         paintCourt(ctx, card);
-        cornerMark(ctx, String(card.rank), 24, 22, "left");
-        cornerMark(ctx, String(card.rank), CARD_W - 24, CARD_H - 44, "right");
+        cornerMark(ctx, courtLetter(card), 24, 22, "left");
+        cornerMark(ctx, courtLetter(card), CARD_W - 24, CARD_H - 44, "right");
     } else {
         paintPips(ctx, card);
         cornerMark(ctx, String(card.rank), 24, 22, "left");
