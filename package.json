@@ -12,6 +12,7 @@
     "solve:mirror-light": "node scripts/mirror-light-solve.mjs",
     "playtest:mirror-light": "node scripts/mirror-light-browser.cjs",
     "test:raycast-maze": "node --test web/js/raycast-maze-core.test.mjs",
+    "playtest:rithmomachia-cpu": "node scripts/rithmomachia-cpu-vs-cpu.mjs",
     "test:medieval": "node --test web/js/morris-core.test.mjs && node --test web/js/foxgeese-core.test.mjs && node --test web/js/alquerque-core.test.mjs && node --test web/js/tables-core.test.mjs && node --test web/js/hazard-core.test.mjs && node --test web/js/gluck-core.test.mjs && node --test web/js/carne-core.test.mjs && node --test web/js/tarocchi-core.test.mjs && node --test web/js/rithmomachia-core.test.mjs && node --test web/js/grandeacedrex-core.test.mjs && node --test web/js/acedrex4-core.test.mjs && node --test web/js/escaques-core.test.mjs"
   },
   "author": "MITH@mmk",
