@@ -44,6 +44,7 @@ export class MorrisGame {
         this.state = null;
         this.variantId = (ui.variantSelect && ui.variantSelect.value) || "standard";
         this.difficultyId = (ui.difficultySelect && ui.difficultySelect.value) || "medium";
+        this.humanSide = ui.sideSelect && ui.sideSelect.value === "second" ? 2 : 1;
         this.rng = createRng(98765);
         this.selected = null;
         this.piecePools = { 1: [], 2: [] };
@@ -364,7 +365,10 @@ export class MorrisGame {
         this.rebuildPointMeshes();
         this.syncPieces();
         this.syncHighlights();
-        this.syncHUD("新しい対局を開始しました。あなたの番です。");
+        this.syncHUD(this.humanSide === 2
+            ? "新しい対局を開始しました。相手が先手です。"
+            : "新しい対局を開始しました。あなたの番です。");
+        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
     }
 
     rebuildPointMeshes() {
@@ -381,6 +385,11 @@ export class MorrisGame {
 
     setVariant(variantId) {
         this.reset(variantId);
+    }
+
+    setHandicap(side) {
+        this.humanSide = side === 2 ? 2 : 1;
+        this.reset(this.variantId);
     }
 
     setDifficulty(difficultyId) {
@@ -414,7 +423,7 @@ export class MorrisGame {
         this.selectedRing.visible = false;
         const state = this.state;
         if (!state || state.winner) return;
-        if (state.awaitingRemoval && state.turn === HUMAN) {
+        if (state.awaitingRemoval && state.turn === this.humanSide) {
             const targets = legalActions(state);
             targets.forEach((action, i) => {
                 if (i >= this.removeRings.length) return;
@@ -425,7 +434,7 @@ export class MorrisGame {
             });
             return;
         }
-        if (this.selected !== null && state.turn === HUMAN && !state.awaitingRemoval) {
+        if (this.selected !== null && state.turn === this.humanSide && !state.awaitingRemoval) {
             const { x, z } = pointWorld(state.boardDef, this.selected);
             this.selectedRing.position.set(x, 0.06, z);
             this.selectedRing.visible = true;
@@ -446,12 +455,13 @@ export class MorrisGame {
         const ui = this.ui;
         const state = this.state;
         if (!state) return;
-        const humanCount = countPieces(state.board, HUMAN);
-        const comCount = countPieces(state.board, COM);
-        const phase = state.hand[HUMAN - 1] > 0 ? "配置" : (humanCount === 3 ? "飛び" : "移動");
+        const comSide = 3 - this.humanSide;
+        const humanCount = countPieces(state.board, this.humanSide);
+        const comCount = countPieces(state.board, comSide);
+        const phase = state.hand[this.humanSide - 1] > 0 ? "配置" : (humanCount === 3 ? "飛び" : "移動");
         setText(ui.statusText,
             "盤上 あなた " + humanCount + " / 相手 " + comCount +
-            "｜手駒 あなた " + state.hand[0] + " / 相手 " + state.hand[1] +
+            "｜手駒 あなた " + state.hand[this.humanSide - 1] + " / 相手 " + state.hand[comSide - 1] +
             "｜局面 " + phase);
         if (message) setText(ui.gameMessage, message);
     }
@@ -567,7 +577,7 @@ export class MorrisGame {
 
     handlePointPick(index) {
         const state = this.state;
-        if (!state || state.winner || state.turn !== HUMAN) return;
+        if (!state || state.winner || state.turn !== this.humanSide) return;
         this.ensureAudio();
         if (state.awaitingRemoval) {
             const action = legalActions(state).find((a) => a.kind === "remove" && a.to === index);
@@ -578,7 +588,7 @@ export class MorrisGame {
             this.commitAction(action, "相手の駒を取りました。");
             return;
         }
-        if (state.hand[HUMAN - 1] > 0) {
+        if (state.hand[this.humanSide - 1] > 0) {
             if (state.board[index] !== 0) {
                 this.setMessage("空きの点をクリックしてください。");
                 return;
@@ -586,7 +596,7 @@ export class MorrisGame {
             this.commitAction({ kind: "place", to: index }, null);
             return;
         }
-        if (state.board[index] === HUMAN) {
+        if (state.board[index] === this.humanSide) {
             this.selected = index;
             this.syncHighlights();
             this.playTone(520, 0.06, 0.08);
@@ -612,24 +622,24 @@ export class MorrisGame {
         this.syncPieces();
         this.syncHighlights();
         if (action.kind === "remove") this.playTone(180, 0.16, 0.16);
-        else if (this.state.awaitingRemoval && this.state.turn === HUMAN) this.playTone(880, 0.12, 0.12);
+        else if (this.state.awaitingRemoval && this.state.turn === this.humanSide) this.playTone(880, 0.12, 0.12);
         else this.playTone(420, 0.07, 0.1);
         if (this.state.winner) {
             this.finishGame();
             return;
         }
-        if (this.state.awaitingRemoval && this.state.turn === HUMAN) {
+        if (this.state.awaitingRemoval && this.state.turn === this.humanSide) {
             this.syncHUD(message || "ミル！相手の駒を1つ取ってください。");
             return;
         }
         this.syncHUD(message || null);
-        if (this.state.turn === COM) void this.runCom(this.comToken);
+        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
     }
 
     finishGame() {
         const winner = this.state.winner;
         this.syncHighlights();
-        if (winner === HUMAN) {
+        if (winner === this.humanSide) {
             this.playTone(659, 0.12, 0.12);
             this.playTone(880, 0.2, 0.12);
             this.syncHUD("勝利！相手の駒を制しました。もう一局どうぞ。");
@@ -641,7 +651,7 @@ export class MorrisGame {
 
     async runCom(token) {
         await pacer(450);
-        while (!this.destroyed && token === this.comToken && this.state && !this.state.winner && this.state.turn === COM) {
+        while (!this.destroyed && token === this.comToken && this.state && !this.state.winner && this.state.turn !== this.humanSide) {
             this.setMessage("相手が考え中…");
             const action = chooseAiMove(this.state, this.difficultyId, this.rng);
             if (!action) break;
@@ -654,7 +664,7 @@ export class MorrisGame {
                 this.finishGame();
                 return;
             }
-            if (this.state.awaitingRemoval && this.state.turn === COM) {
+            if (this.state.awaitingRemoval && this.state.turn !== this.humanSide) {
                 this.syncHUD("相手がミルを作りました…");
                 await pacer(420);
                 continue;
@@ -688,6 +698,7 @@ function bindMorrisEvents(game) {
     };
     listen(ui.variantSelect, "change", () => game.setVariant(ui.variantSelect.value));
     listen(ui.difficultySelect, "change", () => game.setDifficulty(ui.difficultySelect.value));
+    listen(ui.sideSelect, "change", () => game.setHandicap(ui.sideSelect.value === "second" ? 2 : 1));
     listen(ui.restartButton, "click", () => game.restart());
     if (game.renderer === null && game.container) {
         game.container.addEventListener("pointerdown", (event) => game.handlePointerDown(event));
@@ -701,6 +712,7 @@ const ui = {
     container: document.getElementById("scene"),
     variantSelect: document.getElementById("variantSelect"),
     difficultySelect: document.getElementById("difficultySelect"),
+    sideSelect: document.getElementById("sideSelect"),
     restartButton: document.getElementById("restartButton"),
     gameMessage: document.getElementById("gameMessage"),
     statusText: document.getElementById("statusText")

@@ -23,8 +23,8 @@
     <div class="hud" aria-label="ゲーム設定">
         <label>ルール
             <select id="variantSelect">
-                <option value="standard" selected>標準（15羽）</option>
-                <option value="sparse">荒野（13羽）</option>
+                <option value="standard" selected>標準（13羽）</option>
+                <option value="sparse">均衡（15羽）</option>
             </select>
         </label>
         <label>あなたの役
@@ -48,8 +48,8 @@
     <details class="help">
         <summary>ルールと操作方法</summary>
         <ul>
-            <li>雁が先手です。雁は線沿いの空き点へ1歩だけ移動できます（獲ることはできません）。</li>
-            <li>狐は線沿いの空き点へ1歩移動するか、隣の雁を跳び越えてその先の空き点へ跳び、雁を獲れます。</li>
+            <li>狐は盤の中央に、雁は盤の遠い側に並びます（標準13羽／均衡15羽）。雁が先手で、線沿いの空き点へ1歩だけ移動できます（獲ることはできません）。</li>
+            <li>狐は線沿いの空き点へ1歩移動するか、隣の雁を跳び越えてその先の空き点へ跳び、雁を獲れます。連続して跳べる場合は最後まで続けるか途中で止めるか選べます。獲ることは必須ではありません。</li>
             <li>狐の勝利：雁を7羽以下に減らすこと。雁の勝利：狐を包囲して動けなくすること。</li>
             <li>操作方法：自分の駒をクリックして選択（金の点＝移動先、赤の点＝獲れる先）し、行き先をクリックします。</li>
         </ul>

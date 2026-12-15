@@ -386,7 +386,7 @@ export class FoxGeeseGame {
         let jumpIndex = 0;
         for (const move of moves) {
             const dest = worldOf(move.to);
-            if (move.capture >= 0) {
+            if ((move.captures && move.captures.length > 0)) {
                 if (jumpIndex >= this.captureDots.length) continue;
                 const dot = this.captureDots[jumpIndex];
                 jumpIndex += 1;
@@ -582,7 +582,7 @@ export class FoxGeeseGame {
         this.selected = null;
         this.syncPieces();
         this.syncHighlights();
-        if (move.capture >= 0) this.playTone(170, 0.18, 0.16);
+        if ((move.captures && move.captures.length > 0)) this.playTone(170, 0.18, 0.16);
         else this.playTone(420, 0.07, 0.1);
         if (this.state.winner) {
             this.finishGame();
@@ -614,7 +614,7 @@ export class FoxGeeseGame {
             this.selected = null;
             this.syncPieces();
             this.syncHighlights();
-            if (move.capture >= 0) this.playTone(160, 0.18, 0.14);
+            if ((move.captures && move.captures.length > 0)) this.playTone(160, 0.18, 0.14);
             else this.playTone(330, 0.07, 0.08);
             if (this.state.winner) {
                 this.finishGame();

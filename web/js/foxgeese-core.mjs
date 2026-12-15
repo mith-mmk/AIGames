@@ -6,8 +6,8 @@
 import { difficultyById, chooseScoredMove } from "./medieval-util.mjs";
 
 export const FOX_VARIANTS = Object.freeze([
-    Object.freeze({ id: "standard", label: "標準（15羽）", geese: 15 }),
-    Object.freeze({ id: "sparse", label: "荒野（13羽）", geese: 13 })
+    Object.freeze({ id: "standard", label: "標準（13羽）", geese: 13 }),
+    Object.freeze({ id: "sparse", label: "均衡（15羽）", geese: 15 })
 ]);
 
 const MATE = 100000;
@@ -64,7 +64,11 @@ export function createGame(variantId) {
     const board = new Array(17).fill(0);
     const foxIndex = 4;
     board[foxIndex] = 2;
-    const emptySpots = variant.geese === 15 ? [0] : [0, 10, 12];
+    // Traditional setup: geese massed on the far side of the board, leaving
+    // the southern spine (and in the 15-goose variant only its first point)
+    // empty for the fox to slip into. Index 7 is the centreblock south
+    // middle; 11 and 12 continue the southern arm.
+    const emptySpots = variant.geese === 15 ? [7] : [7, 11, 12];
     for (let i = 0; i < 17; i += 1) {
         if (i !== foxIndex && !emptySpots.includes(i)) board[i] = 1;
     }
@@ -87,18 +91,27 @@ function foxMovesFrom(board, fox) {
     const moves = [];
     for (const next of FOX_ADJACENCY[fox]) {
         if (board[next] === 0) {
-            moves.push({ from: fox, to: next, capture: -1 });
-            continue;
-        }
-        if (board[next] === 1) {
-            const [ax, ay] = FOX_POINTS[fox];
-            const [bx, by] = FOX_POINTS[next];
-            const landing = COORD_TO_INDEX.get((2 * bx - ax) + "," + (2 * by - ay));
-            if (landing !== undefined && board[landing] === 0 && FOX_ADJACENCY[next].includes(landing)) {
-                moves.push({ from: fox, to: landing, capture: next });
-            }
+            moves.push({ from: fox, to: next, captures: [] });
         }
     }
+    const walkChains = (current, position, captured) => {
+        const [px, py] = FOX_POINTS[position];
+        for (const next of FOX_ADJACENCY[position]) {
+            if (current[next] !== 1) continue;
+            const [bx, by] = FOX_POINTS[next];
+            const landing = COORD_TO_INDEX.get((2 * bx - px) + "," + (2 * by - py));
+            if (landing === undefined || current[landing] !== 0) continue;
+            if (!FOX_ADJACENCY[next].includes(landing)) continue;
+            const nextBoard = [...current];
+            nextBoard[position] = 0;
+            nextBoard[next] = 0;
+            nextBoard[landing] = 2;
+            const chain = [...captured, next];
+            moves.push({ from: fox, to: landing, captures: chain });
+            walkChains(nextBoard, landing, chain);
+        }
+    };
+    walkChains(board, fox, []);
     return moves;
 }
 
@@ -107,7 +120,7 @@ function gooseMoves(board) {
     for (let i = 0; i < 17; i += 1) {
         if (board[i] !== 1) continue;
         for (const next of FOX_ADJACENCY[i]) {
-            if (board[next] === 0) moves.push({ from: i, to: next, capture: -1 });
+            if (board[next] === 0) moves.push({ from: i, to: next, captures: [] });
         }
     }
     return moves;
@@ -134,7 +147,7 @@ export function applyMove(state, move) {
         next.board[move.from] = 0;
         next.fox = move.to;
         next.board[move.to] = 2;
-        if (move.capture >= 0) next.board[move.capture] = 0;
+        for (const captured of move.captures || []) next.board[captured] = 0;
         next.turn = "geese";
         if (countGeese(next.board) < WIN_GEESE_MIN) {
             next.winner = "fox";
