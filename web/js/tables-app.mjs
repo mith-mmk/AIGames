@@ -14,7 +14,6 @@ import {
     rollDice
 } from "./tables-core.mjs";
 
-const HUMAN = 1;
 const COM = 2;
 
 function pacer(ms) {
@@ -48,13 +47,14 @@ export class TablesGame {
         this.state = null;
         this.variantId = (ui.variantSelect && ui.variantSelect.value) || "standard";
         this.difficultyId = (ui.difficultySelect && ui.difficultySelect.value) || "medium";
+        this.humanSide = ui.sideSelect && ui.sideSelect.value === "second" ? 2 : 1;
         this.rng = createRng(112233);
         this.selected = null; // point index, "bar", or null
         this.stonePools = { 1: [], 2: [] };
         this.diceMeshes = [];
         this.diceRest = [];
         this.destMarker = null;
-        this.cam = { azimuth: 0, elevation: 0.88, distance: 14.5 };
+        this.cam = { azimuth: 0, baseAzimuth: 0, elevation: 0.88, distance: 14.5 };
         this.dragging = false;
         this.dragMoved = false;
         this.lastX = 0;
@@ -281,10 +281,10 @@ export class TablesGame {
     buildStonePools() {
         const ivory = new this.THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.5 });
         const walnut = new this.THREE.MeshStandardMaterial({ color: 0x3d2413, roughness: 0.55 });
-        for (const player of [HUMAN, COM]) {
+        for (const player of [1, COM]) {
             this.stonePools[player] = [];
             for (let i = 0; i < 15; i += 1) {
-                const stone = this.makeStone(player === HUMAN ? ivory : walnut);
+                const stone = this.makeStone(player === 1 ? ivory : walnut);
                 stone.visible = false;
                 this.scene.add(stone);
                 this.stonePools[player].push(stone);
@@ -401,10 +401,16 @@ export class TablesGame {
         this.selected = null;
         this.busy = false;
         this.state = createGame(this.variantId);
+        this.cam.baseAzimuth = this.humanSide === 2 ? Math.PI : 0;
+        this.cam.azimuth = this.cam.baseAzimuth;
+        this.applyCamera();
         this.syncStones();
         this.syncHighlights();
-        this.syncHUD("新しい対局を開始しました。ダイスを振ってください。");
+        this.syncHUD(this.humanSide === 2
+            ? "新しい対局を開始しました。相手が先手です。"
+            : "新しい対局を開始しました。ダイスを振ってください。");
         this.updateButtons();
+        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
     }
 
     restart() {
@@ -415,13 +421,18 @@ export class TablesGame {
         this.reset(variantId);
     }
 
+    setHandicap(side) {
+        this.humanSide = side === 2 ? 2 : 1;
+        this.reset(this.variantId);
+    }
+
     setDifficulty(difficultyId) {
         this.difficultyId = difficultyId;
     }
 
     syncStones() {
         const state = this.state;
-        for (const player of [HUMAN, COM]) {
+        for (const player of [1, COM]) {
             const sign = player === 1 ? 1 : -1;
             const placements = [];
             for (let idx = 0; idx < 24; idx += 1) {
@@ -464,10 +475,11 @@ export class TablesGame {
         for (const dot of this.destDots) dot.visible = false;
         this.destMarker.visible = false;
         const state = this.state;
-        if (!state || state.winner || state.turn !== HUMAN || !state.dice || this.selected === null) return;
+        if (!state || state.winner || state.turn !== this.humanSide || !state.dice || this.selected === null) return;
         if (this.selected === "bar") {
-            const x = -2.6;
-            this.destMarker.position.set(x, 0.12, 0.3);
+            const barX = this.humanSide === 1 ? -2.6 : 2.6;
+            const barZ = this.humanSide === 1 ? 0.3 : -0.3;
+            this.destMarker.position.set(barX, 0.12, barZ);
         } else if (typeof this.selected === "number") {
             const { x, z } = stackPos(this.selected, 0);
             this.destMarker.position.set(x + (this.selected >= 12 ? -0.1 : 0.1), 0.12, z);
@@ -478,7 +490,7 @@ export class TablesGame {
             if (i >= this.destDots.length) return;
             let pos;
             if (sub.to === "off") {
-                pos = { x: 6.55, z: 1.15 };
+                pos = { x: 6.55, z: this.humanSide === 1 ? 1.15 : -1.15 };
             } else {
                 pos = stackPos(sub.to, Math.abs(state.points[sub.to]));
             }
@@ -492,12 +504,12 @@ export class TablesGame {
         const ui = this.ui;
         const state = this.state;
         if (!state) return;
-        const mine = pipCount(state, HUMAN);
-        const theirs = pipCount(state, COM);
+        const mine = pipCount(state, this.humanSide);
+        const theirs = pipCount(state, 3 - this.humanSide);
         const diceText = state.dice ? "出目 " + state.dice.join("・") : "出目 —";
         const turnLabel = state.winner
-            ? (state.winner === HUMAN ? "あなたの勝利です" : "相手の勝利です")
-            : (state.turn === HUMAN ? "あなたの番です" : "相手の番です");
+            ? (state.winner === this.humanSide ? "あなたの勝利です" : "相手の勝利です")
+            : (state.turn === this.humanSide ? "あなたの番です" : "相手の番です");
         setText(ui.statusText, "ピップ数 あなた " + mine + " / 相手 " + theirs + "｜" + diceText + "｜" + turnLabel);
         if (message) setText(ui.gameMessage, message);
         this.updateButtons();
@@ -507,7 +519,7 @@ export class TablesGame {
         const ui = this.ui;
         if (!ui.rollButton) return;
         const state = this.state;
-        const canRoll = !!state && !state.winner && state.turn === HUMAN && !state.dice && !this.busy;
+        const canRoll = !!state && !state.winner && state.turn === this.humanSide && !state.dice && !this.busy;
         ui.rollButton.disabled = !canRoll;
     }
 
@@ -611,7 +623,7 @@ export class TablesGame {
         this.lastY = event.clientY;
         if (Math.abs(dx) + Math.abs(dy) > 2) this.dragMoved = true;
         if (!this.dragMoved) return;
-        this.cam.azimuth = clamp(this.cam.azimuth - dx * 0.004, -1.0, 1.0);
+        this.cam.azimuth = clamp(this.cam.azimuth - dx * 0.004, this.cam.baseAzimuth - 1.05, this.cam.baseAzimuth + 1.05);
         this.cam.elevation = clamp(this.cam.elevation + dy * 0.003, 0.4, 1.3);
         this.applyCamera();
     }
@@ -639,7 +651,7 @@ export class TablesGame {
         const ny = -((event.clientY - rect.top) / rect.height) * 2 + 1;
         this.raycaster.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
         const stoneMeshes = [];
-        for (const player of [HUMAN, COM]) {
+        for (const player of [1, COM]) {
             for (const stone of this.stonePools[player]) {
                 if (stone.visible) stone.traverse((child) => stoneMeshes.push(child));
             }
@@ -651,8 +663,8 @@ export class TablesGame {
         const planeHits = this.raycaster.intersectObject(this.boardTop, false);
         if (planeHits.length === 0) return null;
         const point = planeHits[0].point;
-        if (point.x > 6.1) return { type: "off", player: HUMAN };
-        if (Math.abs(point.z) < 0.8) return { type: "bar", player: HUMAN };
+        if (point.x > 6.1) return { type: "off", player: this.humanSide };
+        if (Math.abs(point.z) < 0.8) return { type: "bar", player: this.humanSide };
         const col = clamp(Math.round(point.x + 5.5), 0, 11);
         const index = point.z >= 0 ? col : 23 - col;
         return { type: "point", index };
@@ -660,10 +672,10 @@ export class TablesGame {
 
     handleZonePick(zone) {
         const state = this.state;
-        if (!state || state.winner || state.turn !== HUMAN || !state.dice || this.busy) return;
+        if (!state || state.winner || state.turn !== this.humanSide || !state.dice || this.busy) return;
         const subs = legalSubMoves(state);
         if (zone.type === "bar") {
-            if (state.bar[HUMAN - 1] > 0) {
+            if (state.bar[this.humanSide - 1] > 0) {
                 this.selected = "bar";
                 this.syncHighlights();
                 this.playTone(520, 0.06, 0.08);
@@ -682,7 +694,7 @@ export class TablesGame {
                     return;
                 }
             }
-            if (state.points[index] > 0) {
+            if (signOf(this.humanSide) * state.points[index] > 0) {
                 this.selected = subs.some((s) => s.from === index) ? index : null;
                 this.syncHighlights();
                 if (this.selected !== null) this.playTone(520, 0.06, 0.08);
@@ -701,7 +713,7 @@ export class TablesGame {
     }
 
     commitSub(sub) {
-        const wasHit = sub.to !== "off" && Math.abs(this.state.points[sub.to]) === 1 && Math.sign(this.state.points[sub.to]) !== signOf(HUMAN);
+        const wasHit = sub.to !== "off" && Math.abs(this.state.points[sub.to]) === 1 && Math.sign(this.state.points[sub.to]) !== signOf(this.humanSide);
         this.state = applySubStep(this.state, sub);
         this.selected = null;
         this.syncStones();
@@ -711,7 +723,7 @@ export class TablesGame {
             this.finishGame();
             return;
         }
-        if (this.state.turn !== HUMAN) {
+        if (this.state.turn !== this.humanSide) {
             this.syncHUD("相手の番です。");
             void this.runCom(this.comToken);
         } else {
@@ -725,7 +737,7 @@ export class TablesGame {
 
     async handleRoll() {
         const state = this.state;
-        if (!state || state.winner || state.turn !== HUMAN || state.dice || this.busy) return;
+        if (!state || state.winner || state.turn !== this.humanSide || state.dice || this.busy) return;
         this.ensureAudio();
         this.busy = true;
         this.updateButtons();
@@ -748,7 +760,7 @@ export class TablesGame {
 
     finishGame() {
         this.syncHighlights();
-        if (this.state.winner === HUMAN) {
+        if (this.state.winner === this.humanSide) {
             this.playTone(659, 0.12, 0.12);
             this.playTone(880, 0.2, 0.12);
             this.syncHUD("勝利！全ての石を上げ切りました。");
@@ -760,7 +772,7 @@ export class TablesGame {
 
     async runCom(token) {
         await pacer(550);
-        while (!this.destroyed && token === this.comToken && this.state && !this.state.winner && this.state.turn === COM) {
+        while (!this.destroyed && token === this.comToken && this.state && !this.state.winner && this.state.turn !== this.humanSide) {
             this.state = rollDice(this.state, this.rng);
             this.animateDice(this.state.dice);
             this.playTone(700, 0.08, 0.08);
@@ -787,7 +799,7 @@ export class TablesGame {
                 this.finishGame();
                 return;
             }
-            if (this.state.turn === HUMAN) {
+            if (this.state.turn === this.humanSide) {
                 this.syncHUD("あなたの番です。ダイスを振ってください。");
                 return;
             }
@@ -822,6 +834,7 @@ function bindTablesEvents(game) {
     };
     listen(ui.variantSelect, "change", () => game.setVariant(ui.variantSelect.value));
     listen(ui.difficultySelect, "change", () => game.setDifficulty(ui.difficultySelect.value));
+    listen(ui.sideSelect, "change", () => game.setHandicap(ui.sideSelect.value === "second" ? 2 : 1));
     listen(ui.restartButton, "click", () => game.restart());
     listen(ui.rollButton, "click", () => { void game.handleRoll(); });
     listen(game.container, "pointerdown", (event) => game.handlePointerDown(event));
@@ -834,6 +847,7 @@ const ui = {
     container: document.getElementById("scene"),
     variantSelect: document.getElementById("variantSelect"),
     difficultySelect: document.getElementById("difficultySelect"),
+    sideSelect: document.getElementById("sideSelect"),
     restartButton: document.getElementById("restartButton"),
     rollButton: document.getElementById("rollButton"),
     gameMessage: document.getElementById("gameMessage"),
