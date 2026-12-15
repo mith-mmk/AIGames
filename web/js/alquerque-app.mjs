@@ -11,7 +11,6 @@ import {
     legalMoves
 } from "./alquerque-core.mjs";
 
-const HUMAN = 1;
 const COM = 2;
 const PLANE = 7.0;
 const PLOT = 800;
@@ -41,6 +40,7 @@ export class AlquerqueGame {
         this.state = null;
         this.variantId = (ui.variantSelect && ui.variantSelect.value) || "mandatory";
         this.difficultyId = (ui.difficultySelect && ui.difficultySelect.value) || "medium";
+        this.humanSide = ui.sideSelect && ui.sideSelect.value === "second" ? 2 : 1;
         this.rng = createRng(13579);
         this.selected = null;
         this.piecePools = { 1: [], 2: [] };
@@ -48,7 +48,7 @@ export class AlquerqueGame {
         this.selectedRing = null;
         this.destDots = [];
         this.captureDots = [];
-        this.cam = { azimuth: 0, elevation: 0.95, distance: 10.5 };
+        this.cam = { azimuth: 0, baseAzimuth: 0, elevation: 0.95, distance: 10.5 };
         this.dragging = false;
         this.dragMoved = false;
         this.lastX = 0;
@@ -273,10 +273,10 @@ export class AlquerqueGame {
         const THREE = this.THREE;
         const ivory = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.55 });
         const walnut = new THREE.MeshStandardMaterial({ color: 0x3d2413, roughness: 0.6 });
-        for (const player of [HUMAN, COM]) {
+        for (const player of [1, COM]) {
             this.piecePools[player] = [];
             for (let i = 0; i < 12; i += 1) {
-                const piece = this.makeDiscPiece(player === HUMAN ? ivory : walnut);
+                const piece = this.makeDiscPiece(player === 1 ? ivory : walnut);
                 piece.visible = false;
                 this.scene.add(piece);
                 this.piecePools[player].push(piece);
@@ -316,9 +316,15 @@ export class AlquerqueGame {
         this.variantId = variantId;
         this.selected = null;
         this.state = createGame(this.variantId);
+        this.cam.baseAzimuth = this.humanSide === 2 ? Math.PI : 0;
+        this.cam.azimuth = this.cam.baseAzimuth;
+        this.applyCamera();
         this.syncPieces();
         this.syncHighlights();
-        this.syncHUD("新しい対局を開始しました。あなたの番です。");
+        this.syncHUD(this.humanSide === 2
+            ? "新しい対局を開始しました。相手が先手です。"
+            : "新しい対局を開始しました。あなたの番です。");
+        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
     }
 
     restart() {
@@ -329,13 +335,18 @@ export class AlquerqueGame {
         this.reset(variantId);
     }
 
+    setHandicap(side) {
+        this.humanSide = side === 2 ? 2 : 1;
+        this.reset(this.variantId);
+    }
+
     setDifficulty(difficultyId) {
         this.difficultyId = difficultyId;
     }
 
     syncPieces() {
         const state = this.state;
-        for (const player of [HUMAN, COM]) {
+        for (const player of [1, COM]) {
             const occupied = [];
             state.board.forEach((cell, index) => {
                 if (cell === player) occupied.push(index);
@@ -359,7 +370,7 @@ export class AlquerqueGame {
         for (const dot of this.captureDots) dot.visible = false;
         this.selectedRing.visible = false;
         const state = this.state;
-        if (!state || state.winner || state.turn !== HUMAN || this.selected === null) return;
+        if (!state || state.winner || state.turn !== this.humanSide || this.selected === null) return;
         const sel = worldOf(this.selected);
         this.selectedRing.position.set(sel.x, 0.06, sel.z);
         this.selectedRing.visible = true;
@@ -388,11 +399,11 @@ export class AlquerqueGame {
         const ui = this.ui;
         const state = this.state;
         if (!state) return;
-        const mine = countPieces(state.board, HUMAN);
-        const theirs = countPieces(state.board, COM);
+        const mine = countPieces(state.board, this.humanSide);
+        const theirs = countPieces(state.board, 3 - this.humanSide);
         const turnLabel = state.winner
-            ? (state.winner === HUMAN ? "あなたの勝利〇" : "相手の勝利×")
-            : (state.turn === HUMAN ? "あなたの番です" : "相手の番です");
+            ? (state.winner === this.humanSide ? "あなたの勝利〇" : "相手の勝利×")
+            : (state.turn === this.humanSide ? "あなたの番です" : "相手の番です");
         setText(ui.statusText, "駒数 あなた " + mine + " / 相手 " + theirs + "｜" + turnLabel);
         if (message) setText(ui.gameMessage, message);
     }
@@ -483,7 +494,7 @@ export class AlquerqueGame {
         this.lastY = event.clientY;
         if (Math.abs(dx) + Math.abs(dy) > 2) this.dragMoved = true;
         if (!this.dragMoved) return;
-        this.cam.azimuth = clamp(this.cam.azimuth - dx * 0.004, -1.15, 1.15);
+        this.cam.azimuth = clamp(this.cam.azimuth - dx * 0.004, this.cam.baseAzimuth - 1.05, this.cam.baseAzimuth + 1.05);
         this.cam.elevation = clamp(this.cam.elevation + dy * 0.003, 0.42, 1.3);
         this.applyCamera();
     }
@@ -511,7 +522,7 @@ export class AlquerqueGame {
         const ny = -((event.clientY - rect.top) / rect.height) * 2 + 1;
         this.raycaster.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
         const pieceMeshes = [];
-        for (const player of [HUMAN, COM]) {
+        for (const player of [1, COM]) {
             for (const piece of this.piecePools[player]) {
                 if (piece.visible) piece.traverse((child) => pieceMeshes.push(child));
             }
@@ -538,9 +549,9 @@ export class AlquerqueGame {
 
     handlePointPick(index) {
         const state = this.state;
-        if (!state || state.winner || state.turn !== HUMAN) return;
+        if (!state || state.winner || state.turn !== this.humanSide) return;
         this.ensureAudio();
-        if (state.board[index] === HUMAN) {
+        if (state.board[index] === this.humanSide) {
             this.selected = index;
             this.syncHighlights();
             this.playTone(520, 0.06, 0.08);
@@ -575,12 +586,12 @@ export class AlquerqueGame {
             return;
         }
         this.syncHUD(null);
-        if (this.state.turn === COM) void this.runCom(this.comToken);
+        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
     }
 
     finishGame() {
         this.syncHighlights();
-        if (this.state.winner === HUMAN) {
+        if (this.state.winner === this.humanSide) {
             this.playTone(659, 0.12, 0.12);
             this.playTone(880, 0.2, 0.12);
             this.syncHUD("勝利！相手の駒を全て獲りました。");
@@ -592,7 +603,7 @@ export class AlquerqueGame {
 
     async runCom(token) {
         await pacer(500);
-        while (!this.destroyed && token === this.comToken && this.state && !this.state.winner && this.state.turn === COM) {
+        while (!this.destroyed && token === this.comToken && this.state && !this.state.winner && this.state.turn !== this.humanSide) {
             this.setMessage("相手が考え中…");
             const move = chooseAiMove(this.state, this.difficultyId, this.rng);
             if (!move) break;
@@ -635,6 +646,7 @@ function bindAlquerqueEvents(game) {
     };
     listen(ui.variantSelect, "change", () => game.setVariant(ui.variantSelect.value));
     listen(ui.difficultySelect, "change", () => game.setDifficulty(ui.difficultySelect.value));
+    listen(ui.sideSelect, "change", () => game.setHandicap(ui.sideSelect.value === "second" ? 2 : 1));
     listen(ui.restartButton, "click", () => game.restart());
     listen(game.container, "pointerdown", (event) => game.handlePointerDown(event));
     listen(game.container, "pointermove", (event) => game.handlePointerMove(event));
@@ -646,6 +658,7 @@ const ui = {
     container: document.getElementById("scene"),
     variantSelect: document.getElementById("variantSelect"),
     difficultySelect: document.getElementById("difficultySelect"),
+    sideSelect: document.getElementById("sideSelect"),
     restartButton: document.getElementById("restartButton"),
     gameMessage: document.getElementById("gameMessage"),
     statusText: document.getElementById("statusText")
