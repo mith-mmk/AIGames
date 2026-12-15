@@ -608,7 +608,10 @@ export class Acedrex4Game {
 
     finishGame() {
         this.syncHighlights();
-        if (this.state.winner === this.humanSide) {
+        if (this.state.winner === -1) {
+            this.playTone(392, 0.16, 0.1);
+            this.syncHUD("引き分けです（千日手または手数制限）。");
+        } else if (this.state.winner === this.humanSide) {
             this.playTone(659, 0.12, 0.12);
             this.playTone(880, 0.2, 0.12);
             this.syncHUD("勝利！最後の王を守り抜きました。");

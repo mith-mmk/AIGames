@@ -122,6 +122,22 @@ test("hell AI captures a free rook", () => {
     assert.equal(move.to, indexOf(4, 6));
 });
 
+test("threefold repetition ends in a draw", () => {
+    let state = emptyState("ferz");
+    put(state, "king", 1, 0, 0);
+    put(state, "king", 2, 7, 7);
+    state.alive = [true, true, false, false];
+    state.turn = 1;
+    state.history = [];
+    for (let i = 0; i < 3; i += 1) {
+        state = applyMove(state, { from: indexOf(0, 0), to: indexOf(1, 0) });
+        state = applyMove(state, { from: indexOf(7, 7), to: indexOf(6, 7) });
+        state = applyMove(state, { from: indexOf(1, 0), to: indexOf(0, 0) });
+        state = applyMove(state, { from: indexOf(6, 7), to: indexOf(7, 7) });
+    }
+    assert.equal(state.winner, -1);
+});
+
 test("unknown variant is rejected", () => {
     assert.throws(() => createGame("capablanca"), RangeError);
 });

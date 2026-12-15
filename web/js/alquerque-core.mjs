@@ -61,7 +61,25 @@ export function createGame(variantId) {
     board[pointIndex(4, 2)] = 2;
     board[pointIndex(0, 2)] = 1;
     board[pointIndex(1, 2)] = 1;
-    return { variant, board, turn: 1, winner: 0 };
+    const initial = { variant, board, turn: 1, winner: 0, history: [], quietPlies: 0 };
+    initial.history = [signatureOf(initial)];
+    return initial;
+}
+
+function signatureOf(state) {
+    return state.turn + "|" + state.board.join("");
+}
+
+const QUIET_LIMIT = 50;
+
+function checkRepetitionDraw(state) {
+    if ((state.quietPlies || 0) >= QUIET_LIMIT) return true;
+    const sig = signatureOf(state);
+    let count = 0;
+    for (const entry of state.history || []) {
+        if (entry === sig) count += 1;
+    }
+    return count >= 3;
 }
 
 export function countPieces(board, player) {
@@ -131,26 +149,37 @@ function cloneState(state) {
         variant: state.variant,
         board: [...state.board],
         turn: state.turn,
-        winner: state.winner
+        winner: state.winner,
+        history: state.history ? [...state.history] : [],
+        quietPlies: state.quietPlies || 0
     };
 }
 
 export function applyMove(state, move) {
+    if (state.winner) return state;
     const next = cloneState(state);
     const player = state.turn;
     next.board[move.from] = 0;
-    for (const captured of move.captured) next.board[captured] = 0;
+    const captured = move.captured || [];
+    for (const c of captured) next.board[c] = 0;
     next.board[move.to] = player;
     next.turn = 3 - player;
+    next.quietPlies = captured.length > 0 ? 0 : (next.quietPlies + 1);
+    next.history.push(signatureOf(next));
     const opponent = next.turn;
     if (countPieces(next.board, opponent) === 0 || legalMoves(next).length === 0) {
         next.winner = player;
+    } else if (checkRepetitionDraw(next)) {
+        next.winner = -1;
     }
     return next;
 }
 
 function evaluateFor(state, perspective) {
-    if (state.winner) return state.winner === perspective ? MATE : -MATE;
+    if (state.winner) {
+        if (state.winner === -1) return 0;
+        return state.winner === perspective ? MATE : -MATE;
+    }
     const opponent = 3 - perspective;
     let score = (countPieces(state.board, perspective) - countPieces(state.board, opponent)) * 120;
     for (let side = 1; side <= 2; side += 1) {
@@ -169,7 +198,10 @@ function evaluateFor(state, perspective) {
 }
 
 function search(state, rootPlayer, depth, alpha, beta) {
-    if (state.winner) return state.winner === rootPlayer ? MATE + depth : -(MATE + depth);
+    if (state.winner) {
+        if (state.winner === -1) return 0;
+        return state.winner === rootPlayer ? MATE + depth : -(MATE + depth);
+    }
     if (depth <= 0) return evaluateFor(state, rootPlayer);
     const moves = legalMoves(state);
     if (moves.length === 0) return state.turn === rootPlayer ? -(MATE + depth) : MATE + depth;

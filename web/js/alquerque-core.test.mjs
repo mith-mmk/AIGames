@@ -90,6 +90,26 @@ test("hell AI takes the available capture", () => {
     assert.equal(move.captured[0], pointIndex(3, 2));
 });
 
+test("threefold repetition ends in a draw", () => {
+    let state = createGame("mandatory");
+    state.board.fill(0);
+    state.board[pointIndex(0, 0)] = 1;
+    state.board[pointIndex(4, 4)] = 2;
+    state.turn = 1;
+    state.history = [];
+    for (let i = 0; i < 3; i += 1) {
+        for (const m of [
+            { from: pointIndex(0, 0), to: pointIndex(1, 0), captured: [] },
+            { from: pointIndex(4, 4), to: pointIndex(3, 4), captured: [] },
+            { from: pointIndex(1, 0), to: pointIndex(0, 0), captured: [] },
+            { from: pointIndex(3, 4), to: pointIndex(4, 4), captured: [] }
+        ]) {
+            if (!state.winner) state = applyMove(state, m);
+        }
+    }
+    assert.equal(state.winner, -1);
+});
+
 test("unknown variant is rejected", () => {
     assert.throws(() => createGame("draughts"), RangeError);
 });

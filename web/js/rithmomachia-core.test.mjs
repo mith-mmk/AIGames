@@ -271,6 +271,20 @@ test("hell AI takes the meeting capture", () => {
     assert.equal(move.method, "meeting");
 });
 
+test("threefold repetition ends in a draw", () => {
+    let state = bareState();
+    const p1 = addPiece(state, "round", 6, 1, 1, 1);
+    const p2 = addPiece(state, "round", 9, 2, 6, 14);
+    state.turn = 1;
+    for (let i = 0; i < 3; i += 1) {
+        state = applyAction(state, { kind: "move", pieceId: p1.id, to: { x: 2, y: 2 } });
+        state = applyAction(state, { kind: "move", pieceId: p2.id, to: { x: 5, y: 13 } });
+        state = applyAction(state, { kind: "move", pieceId: p1.id, to: { x: 1, y: 1 } });
+        state = applyAction(state, { kind: "move", pieceId: p2.id, to: { x: 6, y: 14 } });
+    }
+    assert.equal(state.winner, -1);
+});
+
 test("unknown variant is rejected", () => {
     assert.throws(() => createGame("numerology"), RangeError);
 });

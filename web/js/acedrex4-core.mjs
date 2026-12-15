@@ -63,13 +63,35 @@ export function createGame(variantId) {
             board[indexOf(x, y)] = { type: "pawn", player };
         }
     }
-    return {
+    const initial = {
         variant,
         board,
         turn: 1,
         alive: [true, true, true, true],
-        winner: 0
+        winner: 0,
+        history: [],
+        quietPlies: 0
     };
+    initial.history = [signatureOf(initial)];
+    return initial;
+}
+
+function signatureOf(state) {
+    let sig = state.turn + "|" + state.alive.map((a) => (a ? "1" : "0")).join("") + "|";
+    for (const p of state.board) sig += p ? p.player + p.type[0] : ".";
+    return sig;
+}
+
+const QUIET_LIMIT = 100;
+
+function checkRepetitionDraw(state) {
+    if ((state.quietPlies || 0) >= QUIET_LIMIT) return true;
+    const sig = signatureOf(state);
+    let count = 0;
+    for (const entry of state.history || []) {
+        if (entry === sig) count += 1;
+    }
+    return count >= 3;
 }
 
 function cloneState(state) {
@@ -78,7 +100,9 @@ function cloneState(state) {
         board: state.board.map((piece) => (piece ? { ...piece } : null)),
         turn: state.turn,
         alive: [...state.alive],
-        winner: state.winner
+        winner: state.winner,
+        history: state.history ? [...state.history] : [],
+        quietPlies: state.quietPlies || 0
     };
 }
 
@@ -212,42 +236,67 @@ function advanceTurn(state) {
 }
 
 export function applyMove(state, move) {
+    if (state.winner) return state;
     const next = cloneState(state);
     const piece = next.board[move.from];
     if (!piece) throw new RangeError("No piece at from-square");
     const captured = next.board[move.to];
     next.board[move.to] = piece;
     next.board[move.from] = null;
+    let promoted = false;
     if (piece.type === "pawn") {
         const [dx, dy] = DIRS_FORWARD[piece.player];
         const fx = move.to % SIZE;
         const fy = Math.floor(move.to / SIZE);
         const far = (dx === 1 && fx === 7) || (dx === -1 && fx === 0) ||
             (dy === 1 && fy === 7) || (dy === -1 && fy === 0);
-        if (far) piece.type = "queen";
+        if (far) {
+            piece.type = "queen";
+            promoted = true;
+        }
     }
     if (captured && captured.type === "king") {
         eliminate(next, captured.player);
     }
+    next.quietPlies = (captured || promoted) ? 0 : (next.quietPlies + 1);
     advanceTurn(next);
+    if (!next.winner) {
+        next.history.push(signatureOf(next));
+        if (checkRepetitionDraw(next)) next.winner = -1;
+    }
     return next;
 }
 
 function evaluateFor(state, rootPlayer) {
-    if (state.winner) return state.winner === rootPlayer ? 1000000 : -1000000;
-    let mine = 0;
-    let bestOther = 0;
-    const totals = [0, 0, 0, 0];
-    for (const piece of state.board) {
-        if (!piece) continue;
-        totals[piece.player - 1] += VALUES[piece.type] || 0;
-    }
-    mine = totals[rootPlayer - 1];
-    for (let p = 1; p <= 4; p += 1) {
-        if (p !== rootPlayer && state.alive[p - 1]) bestOther = Math.max(bestOther, totals[p - 1]);
+    if (state.winner) {
+        if (state.winner === -1) return 0;
+        return state.winner === rootPlayer ? 1000000 : -1000000;
     }
     if (!state.alive[rootPlayer - 1]) return -1000000;
-    return mine - bestOther;
+    const totals = [0, 0, 0, 0];
+    let advance = 0;
+    for (let i = 0; i < state.board.length; i += 1) {
+        const piece = state.board[i];
+        if (!piece) continue;
+        totals[piece.player - 1] += VALUES[piece.type] || 0;
+        if (piece.player === rootPlayer && piece.type === "pawn") {
+            const x = i % SIZE;
+            const y = Math.floor(i / SIZE);
+            const [dx, dy] = DIRS_FORWARD[rootPlayer];
+            const dist = (dx === 1 ? x : dx === -1 ? 7 - x : dy === 1 ? y : 7 - y);
+            advance += dist;
+        }
+    }
+    const mine = totals[rootPlayer - 1];
+    let bestOther = 0;
+    let sumOther = 0;
+    for (let p = 1; p <= 4; p += 1) {
+        if (p !== rootPlayer && state.alive[p - 1]) {
+            bestOther = Math.max(bestOther, totals[p - 1]);
+            sumOther += totals[p - 1];
+        }
+    }
+    return mine - bestOther * 0.7 - sumOther * 0.15 + advance * 2;
 }
 
 export function chooseAiMove(state, difficultyId, rng, playerOverride) {

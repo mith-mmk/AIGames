@@ -98,15 +98,36 @@ export function createGame(input) {
         });
     }
     add("pyramid", pyramidValue(BLACK_PYRAMID_PARTS), 2, 6, 14, BLACK_PYRAMID_PARTS.map((p) => ({ ...p })));
-    return {
+    const initial = {
         variant,
         pieces,
         turn: 1,
         captures: [0, 0],
         capturedValue: [0, 0],
         winner: 0,
-        lastAction: null
+        lastAction: null,
+        history: [],
+        quietPlies: 0
     };
+    initial.history = [signatureOf(initial)];
+    return initial;
+}
+
+function signatureOf(state) {
+    const sorted = [...state.pieces].sort((a, b) => a.id - b.id);
+    return state.turn + "|" + sorted.map((p) => p.owner + ":" + p.x + "," + p.y).join(";");
+}
+
+const QUIET_LIMIT = 100;
+
+function checkRepetitionDraw(state) {
+    if ((state.quietPlies || 0) >= QUIET_LIMIT) return true;
+    const sig = signatureOf(state);
+    let count = 0;
+    for (const entry of state.history || []) {
+        if (entry === sig) count += 1;
+    }
+    return count >= 3;
 }
 
 function cloneState(state) {
@@ -120,7 +141,9 @@ function cloneState(state) {
         captures: [...state.captures],
         capturedValue: [...state.capturedValue],
         winner: state.winner,
-        lastAction: state.lastAction
+        lastAction: state.lastAction,
+        history: state.history ? [...state.history] : [],
+        quietPlies: state.quietPlies || 0
     };
 }
 
@@ -371,9 +394,11 @@ function resolveSieges(state, mover) {
     }
 }
 
-export function applyAction(state, action) {
+export function applyAction(state, action, options) {
+    if (state.winner) return state;
     const next = cloneState(state);
     const mover = next.turn;
+    const capsBefore = next.captures[0] + next.captures[1];
     const actor = pieceById(next, action.pieceId);
     if (!actor) throw new RangeError("Unknown piece: " + action.pieceId);
     if (action.kind === "move") {
@@ -405,12 +430,24 @@ export function applyAction(state, action) {
         else if (foeCount === 0) next.winner = mover;
         else if (next.variant.glory && checkGloryWin(next, mover)) next.winner = mover;
     }
+    const capsAfter = next.captures[0] + next.captures[1];
+    next.quietPlies = capsAfter > capsBefore ? 0 : (next.quietPlies + 1);
     next.turn = 3 - mover;
+    if (!next.winner && !options?.skipTerminalCheck) {
+        if (legalActions(next).length === 0) next.winner = mover;
+        else {
+            next.history.push(signatureOf(next));
+            if (checkRepetitionDraw(next)) next.winner = -1;
+        }
+    }
     return next;
 }
 
 function evaluateFor(state, rootPlayer) {
-    if (state.winner) return state.winner === rootPlayer ? MATE : -MATE;
+    if (state.winner) {
+        if (state.winner === -1) return 0;
+        return state.winner === rootPlayer ? MATE : -MATE;
+    }
     const opp = 3 - rootPlayer;
     let score = 0;
     score += (state.capturedValue[rootPlayer - 1] - state.capturedValue[opp - 1]) * 1.6;
@@ -426,7 +463,10 @@ function evaluateFor(state, rootPlayer) {
 }
 
 function search(state, rootPlayer, depth, alpha, beta) {
-    if (state.winner) return state.winner === rootPlayer ? MATE + depth : -(MATE + depth);
+    if (state.winner) {
+        if (state.winner === -1) return 0;
+        return state.winner === rootPlayer ? MATE + depth : -(MATE + depth);
+    }
     if (depth <= 0) return evaluateFor(state, rootPlayer);
     const actions = legalActions(state);
     if (actions.length === 0) return state.turn === rootPlayer ? -(MATE + depth) : MATE + depth;
@@ -437,7 +477,7 @@ function search(state, rootPlayer, depth, alpha, beta) {
     const maximizing = state.turn === rootPlayer;
     let best = maximizing ? -Infinity : Infinity;
     for (const action of ordered) {
-        const value = search(applyAction(state, action), rootPlayer, depth - 1, alpha, beta);
+        const value = search(applyAction(state, action, { skipTerminalCheck: true }), rootPlayer, depth - 1, alpha, beta);
         if (maximizing) {
             if (value > best) best = value;
             if (best > alpha) alpha = best;
@@ -455,7 +495,7 @@ export function chooseAiMove(state, difficultyId, rng) {
     const actions = legalActions(state);
     if (actions.length === 0) return null;
     const scored = actions.map((action) => {
-        const child = applyAction(state, action);
+        const child = applyAction(state, action, { skipTerminalCheck: true });
         const score = level.depth <= 0
             ? evaluateFor(child, state.turn)
             : search(child, state.turn, Math.min(level.depth, 3) - 1, -Infinity, Infinity);

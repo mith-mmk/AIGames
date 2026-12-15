@@ -65,8 +65,28 @@ export function createGame(variantId) {
         turn: 1,
         hand: [variant.pieces, variant.pieces],
         awaitingRemoval: false,
-        winner: 0
+        winner: 0,
+        history: [],
+        quietPlies: 0
     };
+}
+
+function signatureOf(state) {
+    return state.turn + "|" + (state.awaitingRemoval ? 1 : 0) + "|" + state.hand.join(",") + "|" + state.board.join("");
+}
+
+const QUIET_LIMIT = 50;
+
+function checkRepetitionDraw(state) {
+    if (state.winner || state.awaitingRemoval) return false;
+    if (state.hand[0] > 0 || state.hand[1] > 0) return false;
+    if ((state.quietPlies || 0) >= QUIET_LIMIT) return true;
+    const sig = signatureOf(state);
+    let count = 0;
+    for (const entry of state.history || []) {
+        if (entry === sig) count += 1;
+    }
+    return count >= 3;
 }
 
 export function countPieces(board, player) {
@@ -90,7 +110,9 @@ function cloneState(state) {
         turn: state.turn,
         hand: [...state.hand],
         awaitingRemoval: state.awaitingRemoval,
-        winner: state.winner
+        winner: state.winner,
+        history: state.history ? [...state.history] : [],
+        quietPlies: state.quietPlies || 0
     };
 }
 
@@ -138,6 +160,7 @@ export function legalActions(state) {
 
 function endTurn(state) {
     state.turn = 3 - state.turn;
+    if (state.winner) return;
     const next = state.turn;
     const nextIndex = next - 1;
     if (state.hand[nextIndex] === 0 && countPieces(state.board, next) < 3) {
@@ -155,22 +178,33 @@ export function applyAction(state, action) {
     if (action.kind === "remove") {
         next.board[action.to] = 0;
         next.awaitingRemoval = false;
+        next.quietPlies = 0;
         endTurn(next);
-        return next;
-    }
-    if (action.kind === "place") {
+    } else if (action.kind === "place") {
         next.board[action.to] = me;
         next.hand[me - 1] -= 1;
+        next.quietPlies = 0;
+        if (isMillAt(next.boardDef, next.board, action.to, me)) {
+            next.awaitingRemoval = true;
+        } else {
+            endTurn(next);
+        }
     } else if (action.kind === "move") {
         next.board[action.from] = 0;
         next.board[action.to] = me;
+        if (isMillAt(next.boardDef, next.board, action.to, me)) {
+            next.awaitingRemoval = true;
+            next.quietPlies = 0;
+        } else {
+            next.quietPlies += 1;
+            endTurn(next);
+        }
     } else {
         throw new RangeError("Unknown Morris action: " + action.kind);
     }
-    if (isMillAt(next.boardDef, next.board, action.to, me)) {
-        next.awaitingRemoval = true;
-    } else {
-        endTurn(next);
+    if (!next.winner && !next.awaitingRemoval && next.hand[0] === 0 && next.hand[1] === 0) {
+        next.history.push(signatureOf(next));
+        if (checkRepetitionDraw(next)) next.winner = -1;
     }
     return next;
 }
@@ -233,6 +267,7 @@ function evaluateFor(state, player) {
 // relative to the root player instead of negamax sign flips.
 function search(state, rootPlayer, depth, alpha, beta) {
     if (state.winner) {
+        if (state.winner === -1) return 0;
         return state.winner === rootPlayer ? MATE + depth : -(MATE + depth);
     }
     if (depth <= 0) return evaluateFor(state, rootPlayer);
@@ -264,7 +299,9 @@ export function chooseAiMove(state, difficultyId, rng) {
         const child = applyAction(state, action);
         let score;
         if (level.depth <= 0) {
-            score = child.winner ? (child.winner === state.turn ? MATE : -MATE) : evaluateFor(child, state.turn);
+            score = child.winner
+                ? (child.winner === -1 ? 0 : (child.winner === state.turn ? MATE : -MATE))
+                : evaluateFor(child, state.turn);
         } else {
             score = search(child, state.turn, level.depth - 1, -Infinity, Infinity);
         }

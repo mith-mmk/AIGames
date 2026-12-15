@@ -187,6 +187,22 @@ test("hell AI completes an available mill", () => {
     assert.equal(move.to, 2);
 });
 
+test("threefold repetition ends in a draw after placement", () => {
+    let state = createGame("standard");
+    state.hand = [0, 0];
+    state.board[0] = 1; state.board[2] = 1; state.board[4] = 1;
+    state.board[16] = 2; state.board[18] = 2; state.board[20] = 2;
+    state.turn = 1;
+    for (let i = 0; i < 2; i += 1) {
+        state = applyAction(state, { kind: "move", from: 0, to: 1 });
+        state = applyAction(state, { kind: "move", from: 16, to: 17 });
+        state = applyAction(state, { kind: "move", from: 1, to: 0 });
+        state = applyAction(state, { kind: "move", from: 17, to: 16 });
+    }
+    state = applyAction(state, { kind: "move", from: 0, to: 1 });
+    assert.equal(state.winner, -1);
+});
+
 test("unknown variant is rejected", () => {
     assert.throws(() => createGame("morris99"), RangeError);
 });

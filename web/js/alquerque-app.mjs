@@ -591,10 +591,13 @@ export class AlquerqueGame {
 
     finishGame() {
         this.syncHighlights();
-        if (this.state.winner === this.humanSide) {
+        if (this.state.winner === -1) {
+            this.playTone(392, 0.16, 0.1);
+            this.syncHUD("引き分けです（千日手または手数制限）。");
+        } else if (this.state.winner === this.humanSide) {
             this.playTone(659, 0.12, 0.12);
             this.playTone(880, 0.2, 0.12);
-            this.syncHUD("勝利！相手の駒を全て獲りました。");
+            this.syncHUD("勝利！相手を制しました。");
         } else {
             this.playTone(220, 0.25, 0.12);
             this.syncHUD("敗北…跳躍の連鎖を見逃さないようにしましょう。");

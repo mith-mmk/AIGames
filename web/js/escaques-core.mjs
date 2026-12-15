@@ -60,13 +60,35 @@ export function createGame(variantId) {
             board[indexOf(spot.ring, base + spot.offset)] = { type: spot.type, player };
         }
     }
-    return {
+    const initial = {
         variant,
         board,
         turn: 1,
         alive: [true, true, true, true],
-        winner: 0
+        winner: 0,
+        history: [],
+        quietPlies: 0
     };
+    initial.history = [signatureOf(initial)];
+    return initial;
+}
+
+function signatureOf(state) {
+    let sig = state.turn + "|" + state.alive.map((a) => (a ? "1" : "0")).join("") + "|";
+    for (const p of state.board) sig += p ? p.player + p.type[0] : ".";
+    return sig;
+}
+
+const QUIET_LIMIT = 100;
+
+function checkRepetitionDraw(state) {
+    if ((state.quietPlies || 0) >= QUIET_LIMIT) return true;
+    const sig = signatureOf(state);
+    let count = 0;
+    for (const entry of state.history || []) {
+        if (entry === sig) count += 1;
+    }
+    return count >= 3;
 }
 
 function cloneState(state) {
@@ -75,19 +97,30 @@ function cloneState(state) {
         board: state.board.map((piece) => (piece ? { ...piece } : null)),
         turn: state.turn,
         alive: [...state.alive],
-        winner: state.winner
+        winner: state.winner,
+        history: state.history ? [...state.history] : [],
+        quietPlies: state.quietPlies || 0
     };
 }
 
 function slideRing(board, ring, sector, player, moves) {
+    const from = indexOf(ring, sector);
+    const seen = new Set();
     for (const ds of [1, -1]) {
         let s = sector + ds;
         for (let step = 1; step < SECTORS; step += 1) {
-            const target = board[indexOf(ring, s)];
+            const to = indexOf(ring, s);
+            const target = board[to];
             if (!target) {
-                moves.push({ from: indexOf(ring, sector), to: indexOf(ring, s) });
+                if (!seen.has(to)) {
+                    seen.add(to);
+                    moves.push({ from, to });
+                }
             } else {
-                if (target.player !== player) moves.push({ from: indexOf(ring, sector), to: indexOf(ring, s) });
+                if (target.player !== player && !seen.has(to)) {
+                    seen.add(to);
+                    moves.push({ from, to });
+                }
                 break;
             }
             s += ds;
@@ -235,36 +268,59 @@ function advanceTurn(state) {
 }
 
 export function applyMove(state, move) {
+    if (state.winner) return state;
     const next = cloneState(state);
     const piece = next.board[move.from];
     if (!piece) throw new RangeError("No piece at from-cell");
     const captured = next.board[move.to];
     next.board[move.to] = piece;
     next.board[move.from] = null;
+    let promoted = false;
     if (piece.type === "pawn") {
         const ring = Math.floor(move.to / SECTORS);
-        if (ring === 0) piece.type = "queen";
+        if (ring === 0) {
+            piece.type = "queen";
+            promoted = true;
+        }
     }
     if (captured && captured.type === "king") {
         eliminate(next, captured.player);
     }
+    next.quietPlies = (captured || promoted) ? 0 : (next.quietPlies + 1);
     advanceTurn(next);
+    if (!next.winner) {
+        next.history.push(signatureOf(next));
+        if (checkRepetitionDraw(next)) next.winner = -1;
+    }
     return next;
 }
 
 function evaluateFor(state, rootPlayer) {
-    if (state.winner) return state.winner === rootPlayer ? 1000000 : -1000000;
+    if (state.winner) {
+        if (state.winner === -1) return 0;
+        return state.winner === rootPlayer ? 1000000 : -1000000;
+    }
     if (!state.alive[rootPlayer - 1]) return -1000000;
     const totals = [0, 0, 0, 0];
-    for (const piece of state.board) {
+    let advance = 0;
+    for (let i = 0; i < state.board.length; i += 1) {
+        const piece = state.board[i];
         if (!piece) continue;
         totals[piece.player - 1] += VALUES[piece.type] || 0;
+        if (piece.player === rootPlayer && piece.type === "pawn") {
+            const ring = Math.floor(i / SECTORS);
+            advance += (7 - ring);
+        }
     }
     let bestOther = 0;
+    let sumOther = 0;
     for (let p = 1; p <= 4; p += 1) {
-        if (p !== rootPlayer && state.alive[p - 1]) bestOther = Math.max(bestOther, totals[p - 1]);
+        if (p !== rootPlayer && state.alive[p - 1]) {
+            bestOther = Math.max(bestOther, totals[p - 1]);
+            sumOther += totals[p - 1];
+        }
     }
-    return totals[rootPlayer - 1] - bestOther;
+    return totals[rootPlayer - 1] - bestOther * 0.7 - sumOther * 0.15 + advance * 2;
 }
 
 export function chooseAiMove(state, difficultyId, rng, playerOverride) {

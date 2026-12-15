@@ -639,7 +639,10 @@ export class MorrisGame {
     finishGame() {
         const winner = this.state.winner;
         this.syncHighlights();
-        if (winner === this.humanSide) {
+        if (winner === -1) {
+            this.playTone(392, 0.16, 0.1);
+            this.syncHUD("引き分けです（千日手または手数制限）。");
+        } else if (winner === this.humanSide) {
             this.playTone(659, 0.12, 0.12);
             this.playTone(880, 0.2, 0.12);
             this.syncHUD("勝利！相手の駒を制しました。もう一局どうぞ。");
