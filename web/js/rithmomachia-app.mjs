@@ -52,6 +52,7 @@ export class RithmomachiaGame {
         this.state = null;
         this.variantId = (ui.variantSelect && ui.variantSelect.value) || "standard";
         this.difficultyId = (ui.difficultySelect && ui.difficultySelect.value) || "medium";
+        this.humanSide = ui.sideSelect && ui.sideSelect.value === "second" ? 2 : 1;
         this.rng = createRng(161803);
         this.pieceGroup = null;
         this.pieceMeshes = new Map();
@@ -372,7 +373,10 @@ export class RithmomachiaGame {
         this.buildPieceMeshes();
         this.syncPieces();
         this.syncHighlights();
-        this.syncHUD("新しい対局を開始しました。あなたの番です。");
+        this.syncHUD(this.humanSide === 2
+            ? "新しい対局を開始しました。相手が先手です。"
+            : "新しい対局を開始しました。あなたの番です。");
+        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
     }
 
     restart() {
@@ -381,6 +385,11 @@ export class RithmomachiaGame {
 
     setVariant(variantId) {
         this.reset(variantId);
+    }
+
+    setHandicap(side) {
+        this.humanSide = side === 2 ? 2 : 1;
+        this.reset(this.variantId);
     }
 
     setDifficulty(difficultyId) {
@@ -401,7 +410,7 @@ export class RithmomachiaGame {
 
     currentRelevantActions() {
         const state = this.state;
-        if (!state || state.winner || state.turn !== HUMAN) return [];
+        if (!state || state.winner || state.turn !== this.humanSide) return [];
         let actions = legalActions(state);
         if (this.selectedA !== null && this.selectedB === null) {
             actions = actions.filter((a) =>
@@ -424,7 +433,7 @@ export class RithmomachiaGame {
         for (const ring of this.captureRings) ring.visible = false;
         this.selectedRing.visible = false;
         const state = this.state;
-        if (!state || state.winner || state.turn !== HUMAN || this.selectedA === null) return;
+        if (!state || state.winner || state.turn !== this.humanSide || this.selectedA === null) return;
         const selectedPiece = pieceById(state, this.selectedA);
         if (!selectedPiece) return;
         const selPos = cellWorld(selectedPiece.x, selectedPiece.y);
@@ -480,11 +489,11 @@ export class RithmomachiaGame {
         const ui = this.ui;
         const state = this.state;
         if (!state) return;
-        const mine = state.pieces.filter((p) => p.owner === HUMAN).length;
-        const theirs = state.pieces.filter((p) => p.owner !== HUMAN).length;
+        const mine = state.pieces.filter((p) => p.owner === this.humanSide).length;
+        const theirs = state.pieces.filter((p) => p.owner !== this.humanSide).length;
         const turnLabel = state.winner
-            ? (state.winner === HUMAN ? "あなたの勝利です" : "相手の勝利です")
-            : (state.turn === HUMAN ? "あなたの番です" : "相手の番です");
+            ? (state.winner === this.humanSide ? "あなたの勝利です" : "相手の勝利です")
+            : (state.turn === this.humanSide ? "あなたの番です" : "相手の番です");
         setText(ui.statusText,
             "駒数 あなた " + mine + " / 相手 " + theirs +
             "｜捕獲 あなた " + state.captures[0] + "（値" + state.capturedValue[0] + "） / 相手 " + state.captures[1] + "（値" + state.capturedValue[1] + "）" +
@@ -626,7 +635,7 @@ export class RithmomachiaGame {
 
     handleCellPick(pick) {
         const state = this.state;
-        if (!state || state.winner || state.turn !== HUMAN) return;
+        if (!state || state.winner || state.turn !== this.humanSide) return;
         this.ensureAudio();
         const actions = legalActions(state);
         const clickedPiece = pick.pieceId !== null ? pieceById(state, pick.pieceId) : null;
@@ -644,11 +653,11 @@ export class RithmomachiaGame {
             this.selectedA = null;
             this.selectedB = null;
             this.syncHighlights();
-            if (clickedPiece && clickedPiece.owner === HUMAN) this.selectPiece(clickedPiece.id);
+            if (clickedPiece && clickedPiece.owner === this.humanSide) this.selectPiece(clickedPiece.id);
             return;
         }
 
-        if (clickedPiece && clickedPiece.owner === HUMAN) {
+        if (clickedPiece && clickedPiece.owner === this.humanSide) {
             if (this.selectedA !== null && clickedPiece.id !== this.selectedA) {
                 const partnerAction = actions.find((a) =>
                     a.kind === "capture" && a.method === "ambuscade" &&
@@ -720,12 +729,12 @@ export class RithmomachiaGame {
             message = (message ? message + " " : "") + "包囲（囲み）でも1個獲りました。";
         }
         this.syncHUD(message);
-        if (this.state.turn !== HUMAN) void this.runCom(this.comToken);
+        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
     }
 
     finishGame() {
         this.syncHighlights();
-        if (this.state.winner === HUMAN) {
+        if (this.state.winner === this.humanSide) {
             this.playTone(659, 0.12, 0.12);
             this.playTone(880, 0.2, 0.12);
             this.syncHUD("勝利！数の調和を制しました。");
@@ -737,7 +746,7 @@ export class RithmomachiaGame {
 
     async runCom(token) {
         await pacer(550);
-        while (!this.destroyed && token === this.comToken && this.state && !this.state.winner && this.state.turn !== HUMAN) {
+        while (!this.destroyed && token === this.comToken && this.state && !this.state.winner && this.state.turn !== this.humanSide) {
             this.setMessage("相手が考え中…");
             const action = chooseAiMove(this.state, this.difficultyId, this.rng);
             if (!action) break;
@@ -777,6 +786,7 @@ function bindRithmomachiaEvents(game) {
     };
     listen(ui.variantSelect, "change", () => game.setVariant(ui.variantSelect.value));
     listen(ui.difficultySelect, "change", () => game.setDifficulty(ui.difficultySelect.value));
+    listen(ui.sideSelect, "change", () => game.setHandicap(ui.sideSelect.value === "second" ? 2 : 1));
     listen(ui.restartButton, "click", () => game.restart());
     listen(game.container, "pointerdown", (event) => game.handlePointerDown(event));
     listen(game.container, "pointermove", (event) => game.handlePointerMove(event));
@@ -788,6 +798,7 @@ const ui = {
     container: document.getElementById("scene"),
     variantSelect: document.getElementById("variantSelect"),
     difficultySelect: document.getElementById("difficultySelect"),
+    sideSelect: document.getElementById("sideSelect"),
     restartButton: document.getElementById("restartButton"),
     gameMessage: document.getElementById("gameMessage"),
     statusText: document.getElementById("statusText")
