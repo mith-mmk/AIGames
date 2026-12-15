@@ -13,15 +13,26 @@ export const RITHMOMACHIA_VARIANTS = Object.freeze([
 ]);
 
 const MATE = 100000;
-const DE_CORPORE_TARGET = 6;
-const DE_BONIS_TARGET = 61;
 export const BOARD_W = 8;
 export const BOARD_H = 16;
 
-function variantById(id) {
-    const found = RITHMOMACHIA_VARIANTS.find((v) => v.id === id);
-    if (!found) throw new RangeError("Unknown Rithmomachia variant: " + id);
-    return found;
+const CONFIG_PRESETS = {
+    standard: { deCorporeTarget: 6, glory: true, beginner: false },
+    beginner: { deCorporeTarget: 6, glory: false, beginner: true }
+};
+
+function normalizeConfig(input) {
+    if (typeof input === "string") {
+        const preset = CONFIG_PRESETS[input];
+        if (!preset) throw new RangeError("Unknown Rithmomachia variant: " + input);
+        return Object.freeze({ ...preset });
+    }
+    const config = input || {};
+    return Object.freeze({
+        deCorporeTarget: config.deCorporeTarget === undefined ? 6 : config.deCorporeTarget,
+        glory: config.glory !== false,
+        beginner: config.beginner === true
+    });
 }
 
 const WHITE_PYRAMID_PARTS = Object.freeze([
@@ -44,8 +55,8 @@ function pyramidValue(parts) {
     return parts.reduce((sum, part) => sum + part.value, 0);
 }
 
-export function createGame(variantId) {
-    const variant = variantById(variantId || "standard");
+export function createGame(input) {
+    const variant = normalizeConfig(input || "standard");
     const pieces = [];
     let nextId = 1;
     const add = (shape, value, owner, x, y, parts) => {
@@ -55,24 +66,38 @@ export function createGame(variantId) {
         });
         nextId += 1;
     };
-    // White deployment (ranks 0-3), mirrored 180 degrees for Black.
-    const squaresW = [15, 35, 45];
-    const trianglesW = [3, 5, 7];
-    const roundsW = [2, 6, 8];
-    const squaresB = [12, 20, 28];
-    const trianglesB = [2, 4, 6];
-    const roundsB = [3, 5, 7];
-    const files = [1, 3, 5];
-    files.forEach((f, i) => {
-        add("square", squaresW[i], 1, f, 0);
-        add("triangle", trianglesW[i], 1, f, 1);
-        add("round", roundsW[i], 1, f, 2);
-        add("square", squaresB[i], 2, 7 - f, 15);
-        add("triangle", trianglesB[i], 2, 7 - f, 14);
-        add("round", roundsB[i], 2, 7 - f, 13);
-    });
-    add("pyramid", pyramidValue(WHITE_PYRAMID_PARTS), 1, 4, 3, WHITE_PYRAMID_PARTS.map((p) => ({ ...p })));
-    add("pyramid", pyramidValue(BLACK_PYRAMID_PARTS), 2, 3, 12, BLACK_PYRAMID_PARTS.map((p) => ({ ...p })));
+    // Full historical array transcribed from the treatise diagram:
+    // 24 units per side (29 physical pieces including pyramid stacks).
+    // White placement below; Black mirrors it 180 degrees with its own
+    // value series paired by ascending rank within each shape.
+    const WHITE_PLACEMENT = [
+        ["square", 289, 0, 0], ["square", 169, 1, 0], ["square", 81, 6, 0], ["square", 25, 7, 0],
+        ["square", 153, 0, 1], ["square", 45, 6, 1], ["square", 15, 7, 1],
+        ["triangle", 49, 2, 1], ["triangle", 42, 3, 1], ["triangle", 30, 4, 1], ["triangle", 25, 5, 1],
+        ["triangle", 81, 0, 2], ["triangle", 72, 1, 2],
+        ["round", 64, 2, 2], ["round", 36, 3, 2], ["round", 16, 4, 2], ["round", 4, 5, 2],
+        ["triangle", 6, 6, 2], ["triangle", 3, 7, 2],
+        ["round", 8, 2, 3], ["round", 6, 3, 3], ["round", 4, 4, 3], ["round", 2, 5, 3]
+    ];
+    const BLACK_SERIES = {
+        square: [28, 49, 66, 120, 121, 225, 361],
+        triangle: [36, 50, 56, 64, 80, 90, 100, 110],
+        round: [3, 5, 7, 9, 9, 25, 49, 81]
+    };
+    for (const [shape, value, x, y] of WHITE_PLACEMENT) {
+        add(shape, value, 1, x, y);
+    }
+    add("pyramid", pyramidValue(WHITE_PYRAMID_PARTS), 1, 1, 1, WHITE_PYRAMID_PARTS.map((p) => ({ ...p })));
+    for (const shape of ["square", "triangle", "round"]) {
+        const mine = WHITE_PLACEMENT.filter(([s]) => s === shape).sort((a, b) => a[1] - b[1]);
+        const theirs = [...BLACK_SERIES[shape]].sort((a, b) => a - b);
+        mine.forEach((entry, i) => {
+            const x = entry[2];
+            const y = entry[3];
+            add(shape, theirs[i], 2, 7 - x, 15 - y);
+        });
+    }
+    add("pyramid", pyramidValue(BLACK_PYRAMID_PARTS), 2, 6, 14, BLACK_PYRAMID_PARTS.map((p) => ({ ...p })));
     return {
         variant,
         pieces,
@@ -107,12 +132,6 @@ export function pieceById(state, id) {
     return state.pieces.find((p) => p.id === id) || null;
 }
 
-function occupancyMap(state) {
-    const map = new Map();
-    for (const piece of state.pieces) map.set(piece.x + "," + piece.y, piece);
-    return map;
-}
-
 function shapesOf(piece) {
     if (piece.shape === "pyramid" && piece.parts) {
         return [...new Set(piece.parts.map((part) => part.shape))];
@@ -120,14 +139,32 @@ function shapesOf(piece) {
     return [piece.shape];
 }
 
-function moveKinds(piece) {
-    const kinds = [];
+const KNIGHT_OFFSETS = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
+const ZEBRA_OFFSETS = [[2, 3], [3, 2], [3, -2], [2, -3], [-2, -3], [-3, -2], [-3, 2], [-2, 3]];
+
+function moveOffsets(piece) {
+    const offsets = [];
+    const seen = new Set();
+    const addAll = (list) => {
+        for (const [dx, dy] of list) {
+            const key = dx + "," + dy;
+            if (!seen.has(key)) {
+                seen.add(key);
+                offsets.push([dx, dy]);
+            }
+        }
+    };
     for (const shape of shapesOf(piece)) {
-        if (shape === "round") kinds.push({ steps: 1, diagonal: true, slide: false });
-        else if (shape === "triangle") kinds.push({ steps: 2, diagonal: false, slide: false });
-        else if (shape === "square") kinds.push({ steps: 3, diagonal: false, slide: false });
+        if (shape === "round") addAll([[1, 1], [1, -1], [-1, 1], [-1, -1]]);
+        else if (shape === "triangle") {
+            addAll([[2, 0], [-2, 0], [0, 2], [0, -2]]);
+            addAll(KNIGHT_OFFSETS);
+        } else if (shape === "square") {
+            addAll([[3, 0], [-3, 0], [0, 3], [0, -3]]);
+            addAll(ZEBRA_OFFSETS);
+        }
     }
-    return kinds;
+    return offsets;
 }
 
 function directionsFor(piece) {
@@ -150,29 +187,14 @@ function inBoard(x, y) {
 }
 
 // Squares the piece could move to (ignoring whether the destination is
-// occupied, which matters for meeting captures; paths follow slide rules).
+// occupied, which matters for meeting captures). All moves are exact-distance
+// leaps, so intervening pieces do not block.
 export function reachableSquares(state, piece) {
-    const occ = occupancyMap(state);
     const result = [];
-    for (const kind of moveKinds(piece)) {
-        const dirs = kind.diagonal
-            ? [{ dx: 1, dy: 1 }, { dx: 1, dy: -1 }, { dx: -1, dy: 1 }, { dx: -1, dy: -1 }]
-            : [{ dx: 1, dy: 0 }, { dx: -1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 0, dy: -1 }];
-        for (const { dx, dy } of dirs) {
-            if (kind.slide) {
-                let clear = true;
-                for (let step = 1; step < kind.steps; step += 1) {
-                    if (occ.has((piece.x + dx * step) + "," + (piece.y + dy * step))) {
-                        clear = false;
-                        break;
-                    }
-                }
-                if (!clear) continue;
-            }
-            const tx = piece.x + dx * kind.steps;
-            const ty = piece.y + dy * kind.steps;
-            if (inBoard(tx, ty)) result.push({ x: tx, y: ty });
-        }
+    for (const [dx, dy] of moveOffsets(piece)) {
+        const tx = piece.x + dx;
+        const ty = piece.y + dy;
+        if (inBoard(tx, ty)) result.push({ x: tx, y: ty });
     }
     return result;
 }
@@ -213,9 +235,9 @@ function captureActionsFor(state, player) {
                         if (!inBoard(tx, ty)) break;
                         const occupant = pieceAt(state, tx, ty);
                         if (occupant) {
-                            // Assault: attacker value times the number of vacant
-                            // squares between the pieces equals the victim value.
-                            if (occupant.id === victim.id && attacker.value * (dist - 1) === victim.value &&
+                            // Assault: attacker value times the distance in
+                            // squares equals the victim value.
+                            if (occupant.id === victim.id && attacker.value * dist === victim.value &&
                                 attacker.value < victim.value && !meetingPairs.has(attacker.id + "->" + victim.id)) {
                                 actions.push({ kind: "capture", pieceId: attacker.id, partnerId: null, targetId: victim.id, method: "assault" });
                             }
@@ -224,19 +246,7 @@ function captureActionsFor(state, player) {
                     }
                 }
             }
-            if (direct.length === 0) {
-                const reachers = friends.filter((p) => canReach(p, victim));
-                for (let i = 0; i < reachers.length; i += 1) {
-                    for (let j = i + 1; j < reachers.length; j += 1) {
-                        if (reachers[i].value + reachers[j].value === victim.value) {
-                            actions.push({
-                                kind: "capture", pieceId: reachers[i].id, partnerId: reachers[j].id,
-                                targetId: victim.id, method: "ambuscade"
-                            });
-                        }
-                    }
-                }
-            }
+            void direct;
         }
     }
     return actions;
@@ -262,27 +272,29 @@ function progressionTypes(a, b, c) {
     return types;
 }
 
-function checkProperWin(state, player) {
+// Glory victory: three consecutive aligned pieces entirely inside the
+// opponent's half, at least one of them friendly, whose values form an
+// arithmetic, geometric, or harmonic progression.
+function checkGloryWin(state, player) {
     const inEnemyHalf = (piece) => (player === 1 ? piece.y >= 8 : piece.y <= 7);
     const dirs = [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 1, dy: 1 }, { dx: 1, dy: -1 }];
     for (const dir of dirs) {
         for (let x = 0; x < BOARD_W; x += 1) {
             for (let y = 0; y < BOARD_H; y += 1) {
-                const line = [];
-                for (let step = 0; step < 4; step += 1) {
+                const values = [];
+                let hasFriendly = false;
+                let complete = true;
+                for (let step = 0; step < 3; step += 1) {
                     const piece = pieceAt(state, x + dir.dx * step, y + dir.dy * step);
-                    if (!piece || piece.owner !== player || !inEnemyHalf(piece)) break;
-                    line.push(piece.value);
-                }
-                if (line.length >= 3) {
-                    const first = progressionTypes(line[0], line[1], line[2]);
-                    if (first.includes("A")) return true; // Victoria magna
-                    if (line.length === 4) {
-                        const second = progressionTypes(line[1], line[2], line[3]);
-                        const differs = first.some((t) => !second.includes(t)) ||
-                            second.some((t) => !first.includes(t));
-                        if (first.length > 0 && second.length > 0 && differs) return true; // major / excellentissima
+                    if (!piece || !inEnemyHalf(piece)) {
+                        complete = false;
+                        break;
                     }
+                    if (piece.owner === player) hasFriendly = true;
+                    values.push(piece.value);
+                }
+                if (complete && hasFriendly && progressionTypes(values[0], values[1], values[2]).length > 0) {
+                    return true;
                 }
             }
         }
@@ -290,35 +302,71 @@ function checkProperWin(state, player) {
     return false;
 }
 
+function convertPiece(state, victim, mover, method) {
+    victim.owner = mover;
+    state.captures[mover - 1] += 1;
+    state.capturedValue[mover - 1] += victim.value;
+    state.lastAction = { kind: "capture", method, targetId: victim.id };
+    if (state.variant.beginner && victim.shape === "pyramid") {
+        state.winner = mover;
+    }
+}
+
+function ambuscadeMatches(movedValue, partnerValue, victimValue) {
+    if (movedValue + partnerValue === victimValue) return true;
+    if (Math.abs(movedValue - partnerValue) === victimValue) return true;
+    if (movedValue * partnerValue === victimValue) return true;
+    if (partnerValue !== 0 && movedValue % partnerValue === 0 && movedValue / partnerValue === victimValue) return true;
+    if (movedValue !== 0 && partnerValue % movedValue === 0 && partnerValue / movedValue === victimValue) return true;
+    return false;
+}
+
+// After a move, enemies sandwiched within reach of both the moved piece and
+// an existing friendly piece fall to ambuscade when an arithmetic result
+// (sum, difference, product, or exact quotient) equals their value.
+function resolveAmbuscades(state, mover, movedPiece) {
+    if (state.variant.beginner) return;
+    const victims = [];
+    for (const victim of state.pieces) {
+        if (victim.owner === mover) continue;
+        const movedReach = reachableSquares(state, movedPiece);
+        if (!movedReach.some((sq) => sq.x === victim.x && sq.y === victim.y)) continue;
+        for (const partner of state.pieces) {
+            if (partner.owner !== mover || partner.id === movedPiece.id) continue;
+            const partnerReach = reachableSquares(state, partner);
+            if (!partnerReach.some((sq) => sq.x === victim.x && sq.y === victim.y)) continue;
+            if (ambuscadeMatches(movedPiece.value, partner.value, victim.value)) {
+                victims.push(victim);
+                break;
+            }
+        }
+    }
+    for (const victim of victims) {
+        if (victim.owner !== mover) convertPiece(state, victim, mover, "ambuscade");
+    }
+}
+
 function resolveSieges(state, mover) {
     const snapshot = state.pieces.map((p) => ({ ...p }));
     const occOf = (x, y) => snapshot.find((p) => p.x === x && p.y === y) || null;
     const victims = [];
+    const surroundedBy = (piece, dirs) => dirs.every(([dx, dy]) => {
+        const nx = piece.x + dx;
+        const ny = piece.y + dy;
+        if (!inBoard(nx, ny)) return true;
+        const neighbour = occOf(nx, ny);
+        return !!neighbour && neighbour.owner === mover;
+    });
     for (const piece of snapshot) {
         if (piece.owner === mover) continue;
-        let surrounded = true;
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            const nx = piece.x + dx;
-            const ny = piece.y + dy;
-            if (!inBoard(nx, ny)) continue;
-            const neighbour = occOf(nx, ny);
-            if (!neighbour || neighbour.owner !== mover) {
-                surrounded = false;
-                break;
-            }
-        }
-        if (surrounded) victims.push(piece.id);
+        const orth = surroundedBy(piece, [[1, 0], [-1, 0], [0, 1], [0, -1]]);
+        const diag = surroundedBy(piece, [[1, 1], [1, -1], [-1, 1], [-1, -1]]);
+        if (orth || diag) victims.push(piece.id);
     }
     for (const victimId of victims) {
         const victim = state.pieces.find((p) => p.id === victimId);
         if (victim && victim.owner !== mover) {
-            victim.owner = mover;
-            state.captures[mover - 1] += 1;
-            state.capturedValue[mover - 1] += victim.value;
-            state.lastAction = { kind: "siege", targetId: victimId };
-            if (state.variant.beginner && victim.shape === "pyramid") {
-                state.winner = mover;
-            }
+            convertPiece(state, victim, mover, "siege");
         }
     }
 }
@@ -332,6 +380,7 @@ export function applyAction(state, action) {
         actor.x = action.to.x;
         actor.y = action.to.y;
         next.lastAction = { kind: "move", pieceId: action.pieceId, to: { ...action.to } };
+        resolveAmbuscades(next, mover, actor);
     } else if (action.kind === "capture") {
         const victim = pieceById(next, action.targetId);
         if (!victim) throw new RangeError("Unknown victim: " + action.targetId);
@@ -351,10 +400,10 @@ export function applyAction(state, action) {
     resolveSieges(next, mover);
     const foeCount = next.pieces.filter((p) => p.owner !== mover).length;
     if (!next.winner) {
-        if (next.captures[mover - 1] >= DE_CORPORE_TARGET) next.winner = mover;
-        else if (next.capturedValue[mover - 1] >= DE_BONIS_TARGET) next.winner = mover;
+        const target = next.variant.deCorporeTarget;
+        if (target != null && next.captures[mover - 1] >= target) next.winner = mover;
         else if (foeCount === 0) next.winner = mover;
-        else if (!next.variant.beginner && checkProperWin(next, mover)) next.winner = mover;
+        else if (next.variant.glory && checkGloryWin(next, mover)) next.winner = mover;
     }
     next.turn = 3 - mover;
     return next;

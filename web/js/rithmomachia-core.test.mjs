@@ -25,19 +25,31 @@ function addPiece(state, shape, value, owner, x, y, parts) {
     return piece;
 }
 
-test("setup has ten units per side with historical pyramid values", () => {
+test("setup has the full historical array per side", () => {
     const state = createGame("standard");
     const white = state.pieces.filter((p) => p.owner === 1);
     const black = state.pieces.filter((p) => p.owner === 2);
-    assert.equal(white.length, 10);
-    assert.equal(black.length, 10);
+    assert.equal(white.length, 24);
+    assert.equal(black.length, 24);
+    const byShape = (pieces) => ({
+        round: pieces.filter((p) => p.shape === "round").length,
+        triangle: pieces.filter((p) => p.shape === "triangle").length,
+        square: pieces.filter((p) => p.shape === "square").length,
+        pyramid: pieces.filter((p) => p.shape === "pyramid").length
+    });
+    assert.deepEqual(byShape(white), { round: 8, triangle: 8, square: 7, pyramid: 1 });
+    assert.deepEqual(byShape(black), { round: 8, triangle: 8, square: 7, pyramid: 1 });
     const whitePyramid = white.find((p) => p.shape === "pyramid");
     const blackPyramid = black.find((p) => p.shape === "pyramid");
     assert.equal(whitePyramid.value, 91);
     assert.equal(blackPyramid.value, 190);
     assert.equal(whitePyramid.parts.reduce((s, p) => s + p.value, 0), 91);
-    assert.equal(whitePyramid.x, 4);
-    assert.equal(whitePyramid.y, 3);
+    assert.equal(whitePyramid.x, 1);
+    assert.equal(whitePyramid.y, 1);
+    const corner289 = white.find((p) => p.x === 0 && p.y === 0);
+    assert.equal(corner289.value, 289);
+    const corner361 = black.find((p) => p.x === 7 && p.y === 15);
+    assert.equal(corner361.value, 361);
 });
 
 test("rounds move diagonally one step only", () => {
@@ -54,14 +66,14 @@ test("triangles leap exactly two orthogonally; squares leap exactly three", () =
     addPiece(state, "round", 9, 2, 0, 15);
     addPiece(state, "round", 3, 2, 3, 8); // intermediate piece does not block a leap
     const triDests = reachableSquares(state, tri).map((d) => d.x + "," + d.y).sort();
-    assert.deepEqual(triDests, ["1,7", "3,5", "3,9", "5,7"]);
+    assert.deepEqual(triDests, ["1,6", "1,7", "1,8", "2,5", "2,9", "3,5", "3,9", "4,5", "4,9", "5,6", "5,7", "5,8"]);
 
     const state2 = bareState();
     const sq = addPiece(state2, "square", 15, 1, 0, 7);
     addPiece(state2, "round", 3, 2, 2, 7); // intervening piece is leapt over
     addPiece(state2, "round", 9, 2, 7, 15);
     const sqDests = reachableSquares(state2, sq).map((d) => d.x + "," + d.y).sort();
-    assert.deepEqual(sqDests, ["0,10", "0,4", "3,7"]);
+    assert.deepEqual(sqDests, ["0,10", "0,4", "2,10", "2,4", "3,5", "3,7", "3,9"]);
 });
 
 test("meeting capture converts the equal-value victim", () => {
@@ -82,7 +94,7 @@ test("meeting capture converts the equal-value victim", () => {
 test("assault captures by value times distance along a clear line", () => {
     const state = bareState();
     const attacker = addPiece(state, "triangle", 3, 1, 4, 4);
-    const victim = addPiece(state, "square", 6, 2, 4, 7); // two vacant squares between: 3 x 2 = 6
+    const victim = addPiece(state, "square", 6, 2, 4, 6); // distance 2: 3 x 2 = 6
     state.turn = 1;
     const capture = legalActions(state).find((a) => a.kind === "capture" && a.method === "assault");
     assert.ok(capture);
@@ -92,15 +104,44 @@ test("assault captures by value times distance along a clear line", () => {
     assert.equal(pieceById(next, victim.id).owner, 1);
 });
 
-test("ambuscade captures by the sum of two reaching pieces", () => {
+test("ambuscade resolves after a move by arithmetic with an existing ally", () => {
     const state = bareState();
     addPiece(state, "round", 2, 1, 3, 3);
-    addPiece(state, "triangle", 3, 1, 4, 6);
+    const mover = addPiece(state, "round", 3, 1, 6, 6);
     const victim = addPiece(state, "triangle", 5, 2, 4, 4);
+    addPiece(state, "round", 9, 2, 0, 15);
     state.turn = 1;
-    const capture = legalActions(state).find((a) => a.kind === "capture" && a.method === "ambuscade");
-    assert.ok(capture);
-    const next = applyAction(state, capture);
+    const step = legalActions(state).find((a) => a.kind === "move" && a.pieceId === mover.id && a.to.x === 5 && a.to.y === 5);
+    assert.ok(step);
+    const next = applyAction(state, step);
+    assert.equal(pieceById(next, victim.id).owner, 1);
+    assert.equal(next.captures[0], 1);
+});
+
+test("ambuscade also works with subtraction", () => {
+    const state = bareState();
+    addPiece(state, "round", 2, 1, 3, 3);
+    const mover = addPiece(state, "round", 7, 1, 6, 6);
+    const victim = addPiece(state, "triangle", 5, 2, 4, 4);
+    addPiece(state, "round", 9, 2, 0, 15);
+    state.turn = 1;
+    const step = legalActions(state).find((a) => a.kind === "move" && a.pieceId === mover.id && a.to.x === 5 && a.to.y === 5);
+    assert.ok(step);
+    const next = applyAction(state, step);
+    assert.equal(pieceById(next, victim.id).owner, 1);
+});
+
+test("diagonal siege converts a piece surrounded on the diagonals", () => {
+    const state = bareState();
+    const victim = addPiece(state, "round", 7, 2, 4, 4);
+    addPiece(state, "round", 2, 1, 3, 3);
+    addPiece(state, "round", 3, 1, 5, 3);
+    addPiece(state, "round", 4, 1, 3, 5);
+    const mover = addPiece(state, "round", 8, 1, 6, 6);
+    state.turn = 1;
+    const step = legalActions(state).find((a) => a.kind === "move" && a.pieceId === mover.id && a.to.x === 5 && a.to.y === 5);
+    assert.ok(step, "expected the closing diagonal siege step");
+    const next = applyAction(state, step);
     assert.equal(pieceById(next, victim.id).owner, 1);
 });
 
@@ -133,7 +174,7 @@ test("proper victory by arithmetic progression in enemy territory", () => {
     assert.equal(next.winner, 1);
 });
 
-test("geometric-only triple is not a proper victory, mixed quad is", () => {
+test("glory victory accepts any progression type, including mixed ownership", () => {
     const gpOnly = bareState();
     addPiece(gpOnly, "round", 2, 1, 1, 10);
     addPiece(gpOnly, "round", 4, 1, 2, 10);
@@ -143,19 +184,43 @@ test("geometric-only triple is not a proper victory, mixed quad is", () => {
     gpOnly.turn = 1;
     const stepA = legalActions(gpOnly).find((a) => a.kind === "move" && a.pieceId === spareA.id);
     assert.ok(stepA);
-    assert.equal(applyAction(gpOnly, stepA).winner, 0);
+    assert.equal(applyAction(gpOnly, stepA).winner, 1);
 
-    const major = bareState();
-    addPiece(major, "round", 3, 1, 1, 10);
-    addPiece(major, "round", 6, 1, 2, 10);
-    addPiece(major, "round", 12, 1, 3, 10);
-    addPiece(major, "round", 18, 1, 4, 10);
-    const spareB = addPiece(major, "round", 4, 1, 0, 0);
-    addPiece(major, "round", 9, 2, 7, 15);
-    major.turn = 1;
-    const stepB = legalActions(major).find((a) => a.kind === "move" && a.pieceId === spareB.id);
+    const mixed = bareState();
+    addPiece(mixed, "round", 2, 1, 1, 10);
+    addPiece(mixed, "round", 5, 2, 2, 10);
+    addPiece(mixed, "round", 8, 1, 3, 10);
+    const spareB = addPiece(mixed, "round", 4, 1, 0, 0);
+    addPiece(mixed, "round", 9, 2, 7, 15);
+    mixed.turn = 1;
+    const stepB = legalActions(mixed).find((a) => a.kind === "move" && a.pieceId === spareB.id);
     assert.ok(stepB);
-    assert.equal(applyAction(major, stepB).winner, 1);
+    assert.equal(applyAction(mixed, stepB).winner, 1);
+});
+
+test("victory toggles: glory off and de corpore target configurable", () => {
+    const noGlory = createGame({ deCorporeTarget: null, glory: false });
+    noGlory.pieces = [];
+    addPiece(noGlory, "round", 2, 1, 1, 10);
+    addPiece(noGlory, "round", 5, 1, 2, 10);
+    addPiece(noGlory, "round", 8, 1, 3, 10);
+    const spare = addPiece(noGlory, "round", 4, 1, 0, 0);
+    addPiece(noGlory, "round", 9, 2, 7, 15);
+    noGlory.turn = 1;
+    const step = legalActions(noGlory).find((a) => a.kind === "move" && a.pieceId === spare.id);
+    assert.ok(step);
+    assert.equal(applyAction(noGlory, step).winner, 0);
+
+    const race = createGame({ deCorporeTarget: 1, glory: false });
+    race.pieces = [];
+    race.captures = [0, 0];
+    addPiece(race, "round", 6, 1, 3, 7);
+    addPiece(race, "triangle", 6, 2, 4, 8);
+    addPiece(race, "round", 9, 2, 0, 15);
+    race.turn = 1;
+    const capture = legalActions(race).find((a) => a.kind === "capture");
+    assert.ok(capture);
+    assert.equal(applyAction(race, capture).winner, 1);
 });
 
 test("de corpore win at six captures", () => {
@@ -175,10 +240,14 @@ test("de corpore win at six captures", () => {
 test("beginner variant has no ambuscade and pyramid capture wins", () => {
     const state = bareState("beginner");
     addPiece(state, "round", 2, 1, 3, 3);
-    addPiece(state, "triangle", 3, 1, 4, 6);
-    addPiece(state, "triangle", 5, 2, 4, 4);
+    const mover = addPiece(state, "round", 3, 1, 6, 6);
+    const victim = addPiece(state, "triangle", 5, 2, 4, 4);
+    addPiece(state, "round", 9, 2, 0, 15);
     state.turn = 1;
-    assert.ok(!legalActions(state).some((a) => a.method === "ambuscade"));
+    const step = legalActions(state).find((a) => a.kind === "move" && a.pieceId === mover.id && a.to.x === 5 && a.to.y === 5);
+    assert.ok(step);
+    const afterMove = applyAction(state, step);
+    assert.equal(pieceById(afterMove, victim.id).owner, 2);
 
     const state2 = bareState("beginner");
     addPiece(state2, "round", 190, 1, 3, 3);
