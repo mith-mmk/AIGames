@@ -37,18 +37,19 @@ export function createGame(variantId) {
     const variant = variantById(variantId || "ferz");
     const board = new Array(RINGS * SECTORS).fill(null);
     const border = [0, 3, 6, 9];
-    // Each army owns a disjoint three-sector block of the zodiac ring:
-    // ring 7: rook, queen, king; ring 6: alfil, knight, pawn;
-    // rings 5 and 4: three pawns each (seven pawns in total).
+    // Each army owns a disjoint three-sector block of the zodiac ring,
+    // shielding the king on ring 7 behind pawns and major pieces:
+    // ring 7: pawn, king, pawn; ring 6: alfil, knight, queen;
+    // ring 5: pawn, rook, pawn; ring 4: three pawns (seven pawns total).
     const layout = [
-        { ring: 7, offset: 0, type: "rook" },
-        { ring: 7, offset: 1, type: "queen" },
-        { ring: 7, offset: 2, type: "king" },
+        { ring: 7, offset: 0, type: "pawn" },
+        { ring: 7, offset: 1, type: "king" },
+        { ring: 7, offset: 2, type: "pawn" },
         { ring: 6, offset: 0, type: "alfil" },
         { ring: 6, offset: 1, type: "knight" },
-        { ring: 6, offset: 2, type: "pawn" },
+        { ring: 6, offset: 2, type: "queen" },
         { ring: 5, offset: 0, type: "pawn" },
-        { ring: 5, offset: 1, type: "pawn" },
+        { ring: 5, offset: 1, type: "rook" },
         { ring: 5, offset: 2, type: "pawn" },
         { ring: 4, offset: 0, type: "pawn" },
         { ring: 4, offset: 1, type: "pawn" },

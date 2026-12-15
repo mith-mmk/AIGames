@@ -27,8 +27,23 @@ test("setup fields four zodiac armies on the outer rings", () => {
         assert.equal(units.length, 12);
         assert.equal(units.filter((piece) => piece.type === "pawn").length, 7);
     }
-    assert.equal(state.board[indexOf(7, 2)].type, "king"); // player 1 king at sector 2
-    assert.equal(state.board[indexOf(7, 9)].type, "rook"); // player 4 rook opens its block
+    assert.equal(state.board[indexOf(7, 1)].type, "king"); // player 1 king shielded at sector 1
+    assert.equal(state.board[indexOf(5, 10)].type, "rook"); // player 4 rook behind front pawn line
+});
+
+test("opening position has no immediate king captures", () => {
+    for (const variantId of ["ferz", "bishop"]) {
+        const state = createGame(variantId);
+        for (let p = 1; p <= 4; p += 1) {
+            const moves = legalMovesFor(state, p);
+            assert.ok(moves.length > 0);
+            const hitsKing = moves.some((m) => {
+                const target = state.board[m.to];
+                return target && target.type === "king" && target.player !== p;
+            });
+            assert.equal(hitsKing, false, `${variantId} player ${p} should not capture a king on move 1`);
+        }
+    }
 });
 
 test("rook slides along the ring and wraps past sector twelve", () => {
