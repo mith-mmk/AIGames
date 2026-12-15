@@ -246,7 +246,7 @@ export class RithmomachiaGame {
         ctx.strokeStyle = "#7a4a21";
         ctx.stroke();
         ctx.fillStyle = "#3a2314";
-        ctx.font = "700 " + (value >= 100 ? 38 : 54) + "px Georgia, 'Times New Roman', serif";
+        ctx.font = "700 " + (value >= 100 ? 44 : value >= 10 ? 58 : 64) + "px Georgia, 'Times New Roman', serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(String(value), 64, 68);
@@ -305,7 +305,12 @@ export class RithmomachiaGame {
                     group.add(mesh);
                     y += 0.17;
                 });
-                topY = y + 0.05;
+                const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.48, 0.09, 28), trimMaterial);
+                plate.position.y = y + 0.05;
+                plate.castShadow = true;
+                plate.userData.pieceId = piece.id;
+                group.add(plate);
+                topY = y + 0.12;
             } else {
                 const mesh = new THREE.Mesh(this.shapeGeometry(piece.shape, 1), material);
                 mesh.position.y = 0.1;
@@ -321,8 +326,8 @@ export class RithmomachiaGame {
                 group.add(base);
                 topY = 0.22;
             }
-            const labelSize = piece.shape === "triangle" ? 0.52 : 0.62;
-            const labelY = piece.shape === "pyramid" ? topY + 0.03
+            const labelSize = piece.shape === "triangle" ? 0.52 : piece.shape === "pyramid" ? 0.9 : 0.62;
+            const labelY = piece.shape === "pyramid" ? topY + 0.01
                 : piece.shape === "triangle" ? 0.31
                 : piece.shape === "square" ? 0.23 : 0.21;
             const label = new THREE.Mesh(
