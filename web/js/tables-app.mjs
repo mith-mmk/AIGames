@@ -672,21 +672,25 @@ export class TablesGame {
         }
         if (zone.type === "point") {
             const index = zone.index;
-            const ownCount = state.points[index];
-            if (this.selected !== null && ownCount <= 0) {
+            // Moving onto a point that already holds own stones (stacking)
+            // is legal, so try the move before treating the click as a
+            // reselection.
+            if (this.selected !== null) {
                 const sub = subs.find((s) => s.from === this.selected && s.to === index);
                 if (sub) {
                     this.commitSub(sub);
                     return;
                 }
-                this.setMessage("そこへは移動できません（残りの出目: " + (state.diceLeft || []).join("・") + "）。");
-                return;
             }
-            if (ownCount > 0) {
+            if (state.points[index] > 0) {
                 this.selected = subs.some((s) => s.from === index) ? index : null;
                 this.syncHighlights();
                 if (this.selected !== null) this.playTone(520, 0.06, 0.08);
                 else this.setMessage("その石は動かせません。");
+                return;
+            }
+            if (this.selected !== null) {
+                this.setMessage("そこへは移動できません（残りの出目: " + (state.diceLeft || []).join("・") + "）。");
             }
             return;
         }
