@@ -27,6 +27,12 @@
                 <option value="quick">簡易ハザード（即決式）</option>
             </select>
         </label>
+        <label>あなたの役
+            <select id="roleSelect">
+                <option value="caster" selected>キャスター（投げる）</option>
+                <option value="banker">バンカー（受ける）</option>
+            </select>
+        </label>
         <label>COMの強さ
             <select id="difficultySelect">
                 <option value="beginner">初心者</option>
@@ -54,7 +60,7 @@
         <button type="button" data-main="8">8</button>
         <button type="button" data-main="9">9</button>
     </div>
-    <p class="hazard-note">盤面をドラッグで回転、ホイールでズーム。所持金を全て失った方が負けです。</p>
+    <p class="hazard-note">盤面をドラッグで回転、ホイールでズーム。最初からキャスター／バンカーを選べます。所持金を全て失った方が負けです。</p>
     <details class="help">
         <summary>ルールと操作方法</summary>
         <ul>

@@ -13,7 +13,6 @@ import {
     nextHand
 } from "./carne-core.mjs";
 
-const HUMAN = 0;
 const SEAT_LABELS = ["あなた（南）", "西", "北", "東"];
 const TRICK_SLOTS = [
     { x: 0, z: 1.35, rotY: 0 },
@@ -47,6 +46,7 @@ export class CarneGame {
         this.state = null;
         this.variantId = (ui.variantSelect && ui.variantSelect.value) || "trump";
         this.difficultyId = (ui.difficultySelect && ui.difficultySelect.value) || "medium";
+        this.humanSeat = ui.sideSelect ? (Number(ui.sideSelect.value) || 0) : 0;
         this.rng = createRng(31415);
         this.faceMaterials = new Map();
         this.backMaterial = null;
@@ -55,7 +55,7 @@ export class CarneGame {
         this.trickMeshes = [null, null, null, null];
         this.trumpMesh = null;
         this.stockMeshes = [];
-        this.cam = { azimuth: 0, elevation: 0.92, distance: 11.5 };
+        this.cam = { azimuth: 0, baseAzimuth: 0, elevation: 0.92, distance: 11.5 };
         this.dragging = false;
         this.dragMoved = false;
         this.lastX = 0;
@@ -74,7 +74,7 @@ export class CarneGame {
         this.buildScene();
         this.syncAll("新しい対局です。あなたの番です。");
         this.startLoop();
-        if (this.state.turn !== HUMAN) void this.runCom(this.token);
+        if (this.state.turn !== this.humanSeat) void this.runCom(this.token);
     }
 
     buildScene() {
@@ -245,7 +245,7 @@ export class CarneGame {
         const state = this.state;
         if (!state) return;
         const legalIds = new Set(
-            state.phase === "play" && state.turn === HUMAN
+            state.phase === "play" && state.turn === this.humanSeat
                 ? legalPlays(state).map((c) => c.id)
                 : []
         );
@@ -258,12 +258,12 @@ export class CarneGame {
                 }
                 const card = hand[slot];
                 const pose = this.handSlotPose(seat, slot, hand.length);
-                const lifted = seat === HUMAN && legalIds.has(card.id) ? 0.09 : 0.03;
+                const lifted = seat === this.humanSeat && legalIds.has(card.id) ? 0.09 : 0.03;
                 mesh.position.set(pose.x, lifted + slot * 0.004, pose.z);
                 mesh.rotation.set(0, pose.rotY, 0);
-                this.setCardFace(mesh, seat === HUMAN ? card : null);
+                this.setCardFace(mesh, seat === this.humanSeat ? card : null);
                 mesh.visible = true;
-                mesh.traverse((child) => { child.userData.cardId = seat === HUMAN ? card.id : null; });
+                mesh.traverse((child) => { child.userData.cardId = seat === this.humanSeat ? card.id : null; });
             });
         }
         for (let seat = 0; seat < 4; seat += 1) {
@@ -321,9 +321,13 @@ export class CarneGame {
         this.token += 1;
         this.variantId = variantId;
         this.state = createGame(this.variantId, this.rng);
+        const bases = { 0: 0, 1: -Math.PI / 2, 2: Math.PI, 3: Math.PI / 2 };
+        this.cam.baseAzimuth = bases[this.humanSeat] || 0;
+        this.cam.azimuth = this.cam.baseAzimuth;
+        this.applyCamera();
         const leader = this.state.turn;
-        this.syncAll(leader === HUMAN ? "新しい対局です。あなたの番です。" : "相手の番から始まります。");
-        if (leader !== HUMAN) void this.runCom(this.token);
+        this.syncAll(leader === this.humanSeat ? "新しい対局です。あなたの番です。" : "相手の番から始まります。");
+        if (leader !== this.humanSeat) void this.runCom(this.token);
     }
 
     restart() {
@@ -332,6 +336,11 @@ export class CarneGame {
 
     setVariant(variantId) {
         this.reset(variantId);
+    }
+
+    setHandicap(seat) {
+        this.humanSeat = seat;
+        this.reset(this.variantId);
     }
 
     setDifficulty(difficultyId) {
@@ -422,7 +431,7 @@ export class CarneGame {
         this.lastY = event.clientY;
         if (Math.abs(dx) + Math.abs(dy) > 2) this.dragMoved = true;
         if (!this.dragMoved) return;
-        this.cam.azimuth = clamp(this.cam.azimuth - dx * 0.004, -1.0, 1.0);
+        this.cam.azimuth = clamp(this.cam.azimuth - dx * 0.004, this.cam.baseAzimuth - 1.05, this.cam.baseAzimuth + 1.05);
         this.cam.elevation = clamp(this.cam.elevation + dy * 0.003, 0.42, 1.3);
         this.applyCamera();
     }
@@ -450,7 +459,7 @@ export class CarneGame {
         const ny = -((event.clientY - rect.top) / rect.height) * 2 + 1;
         this.raycaster.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
         const meshes = [];
-        for (const mesh of this.handMeshes[HUMAN]) {
+        for (const mesh of this.handMeshes[this.humanSeat]) {
             if (mesh.visible) meshes.push(mesh);
         }
         const hits = this.raycaster.intersectObjects(meshes, false);
@@ -460,7 +469,7 @@ export class CarneGame {
 
     handleCardPick(cardId) {
         const state = this.state;
-        if (!state || state.phase !== "play" || state.turn !== HUMAN) return;
+        if (!state || state.phase !== "play" || state.turn !== this.humanSeat) return;
         this.ensureAudio();
         const legal = legalPlays(state).some((c) => c.id === cardId);
         if (!legal) {
@@ -491,12 +500,12 @@ export class CarneGame {
         if (before.trick.length === 3 && state.trick.length === 0) {
             const winnerSeat = state.leader;
             this.syncAll("トリックは" + SEAT_LABELS[winnerSeat] + "が取りました。" +
-                (state.turn === HUMAN ? "あなたの番です。" : ""));
-            if (state.turn !== HUMAN) void this.runCom(this.token, 650);
+                (state.turn === this.humanSeat ? "あなたの番です。" : ""));
+            if (state.turn !== this.humanSeat) void this.runCom(this.token, 650);
             return;
         }
-        this.syncAll(state.turn === HUMAN ? "あなたの番です。" : null);
-        if (state.turn !== HUMAN) void this.runCom(this.token, 600);
+        this.syncAll(state.turn === this.humanSeat ? "あなたの番です。" : null);
+        if (state.turn !== this.humanSeat) void this.runCom(this.token, 600);
     }
 
     handEndMessage() {
@@ -516,7 +525,7 @@ export class CarneGame {
     finishMatch() {
         const state = this.state;
         if (state.winner >= 0) {
-            const youWon = state.winner === HUMAN;
+            const youWon = state.winner === this.humanSeat;
             this.playTone(youWon ? 880 : 220, 0.22, 0.13);
             this.setMessage("対局終了！" + (youWon ? "あなたの勝利です。" : SEAT_LABELS[state.winner] + "の勝利です。"));
         } else {
@@ -526,7 +535,7 @@ export class CarneGame {
 
     async runCom(token, delayMs) {
         await pacer(delayMs || 620);
-        while (!this.destroyed && token === this.token && this.state && this.state.phase === "play" && this.state.turn !== HUMAN) {
+        while (!this.destroyed && token === this.token && this.state && this.state.phase === "play" && this.state.turn !== this.humanSeat) {
             const cardId = chooseAiPlay(this.state, this.difficultyId, this.rng);
             if (!cardId) break;
             const before = this.state;
@@ -540,14 +549,14 @@ export class CarneGame {
             }
             if (trickDone) {
                 this.syncAll("トリックは" + SEAT_LABELS[this.state.leader] + "が取りました。" +
-                    (this.state.turn === HUMAN ? "あなたの番です。" : ""));
+                    (this.state.turn === this.humanSeat ? "あなたの番です。" : ""));
                 await pacer(750);
             } else {
                 this.syncAll(null);
                 await pacer(520);
             }
         }
-        if (!this.destroyed && token === this.token && this.state && this.state.phase === "play" && this.state.turn === HUMAN) {
+        if (!this.destroyed && token === this.token && this.state && this.state.phase === "play" && this.state.turn === this.humanSeat) {
             this.syncAll("あなたの番です。");
         }
     }
@@ -557,8 +566,8 @@ export class CarneGame {
         if (!state || state.phase !== "handEnd" || state.winner !== -2) return;
         this.ensureAudio();
         this.state = nextHand(state, this.rng);
-        this.syncAll("新しい手です。" + (this.state.turn === HUMAN ? "あなたの番です。" : "相手の番です。"));
-        if (this.state.turn !== HUMAN) void this.runCom(this.token, 500);
+        this.syncAll("新しい手です。" + (this.state.turn === this.humanSeat ? "あなたの番です。" : "相手の番です。"));
+        if (this.state.turn !== this.humanSeat) void this.runCom(this.token, 500);
     }
 
     destroy() {
@@ -582,6 +591,7 @@ function bindCarneEvents(game) {
     };
     listen(ui.variantSelect, "change", () => game.setVariant(ui.variantSelect.value));
     listen(ui.difficultySelect, "change", () => game.setDifficulty(ui.difficultySelect.value));
+    listen(ui.sideSelect, "change", () => game.setHandicap(Number(ui.sideSelect.value) || 0));
     listen(ui.restartButton, "click", () => game.restart());
     listen(ui.nextHandButton, "click", () => game.handleNextHand());
     listen(game.container, "pointerdown", (event) => game.handlePointerDown(event));
@@ -594,6 +604,7 @@ const ui = {
     container: document.getElementById("scene"),
     variantSelect: document.getElementById("variantSelect"),
     difficultySelect: document.getElementById("difficultySelect"),
+    sideSelect: document.getElementById("sideSelect"),
     restartButton: document.getElementById("restartButton"),
     nextHandButton: document.getElementById("nextHandButton"),
     gameMessage: document.getElementById("gameMessage"),

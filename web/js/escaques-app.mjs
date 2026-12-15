@@ -12,7 +12,6 @@ import {
     legalMovesFor
 } from "./escaques-core.mjs";
 
-const HUMAN = 1;
 const RINGS = 8;
 const SECTORS = 12;
 const RING_INNER = 0.95;
@@ -66,6 +65,7 @@ export class EscaquesGame {
         this.state = null;
         this.variantId = (ui.variantSelect && ui.variantSelect.value) || "ferz";
         this.difficultyId = (ui.difficultySelect && ui.difficultySelect.value) || "medium";
+        this.humanSide = Number((ui.sideSelect && ui.sideSelect.value) || 1) || 1;
         this.rng = createRng(121212);
         this.geometryCache = new Map();
         this.materials = {};
@@ -75,7 +75,7 @@ export class EscaquesGame {
         this.destDots = [];
         this.captureDots = [];
         this.selectedRing = null;
-        this.cam = { azimuth: 0, elevation: 0.95, distance: 12.5 };
+        this.cam = { azimuth: 0, baseAzimuth: 0, elevation: 0.95, distance: 12.5 };
         this.dragging = false;
         this.dragMoved = false;
         this.lastX = 0;
@@ -379,9 +379,16 @@ export class EscaquesGame {
         this.selected = null;
         this.state = createGame(this.variantId);
         this.prevAlive = [...this.state.alive];
+        const bases = { 1: 0, 2: Math.PI / 2, 3: Math.PI, 4: -Math.PI / 2 };
+        this.cam.baseAzimuth = bases[this.humanSide] || 0;
+        this.cam.azimuth = this.cam.baseAzimuth;
+        this.applyCamera();
         this.syncPieces();
         this.syncHighlights();
-        this.syncHUD("新しい対局を開始しました。あなたの番です。");
+        this.syncHUD(this.humanSide === 1
+            ? "新しい対局を開始しました。あなたの番です。"
+            : "新しい対局を開始しました。第1宮が先手です。");
+        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
     }
 
     restart() {
@@ -390,6 +397,11 @@ export class EscaquesGame {
 
     setVariant(variantId) {
         this.reset(variantId);
+    }
+
+    setHandicap(side) {
+        this.humanSide = side;
+        this.reset(this.variantId);
     }
 
     setDifficulty(difficultyId) {
@@ -416,11 +428,11 @@ export class EscaquesGame {
         for (const dot of this.captureDots) dot.visible = false;
         this.selectedRing.visible = false;
         const state = this.state;
-        if (!state || state.winner || state.turn !== HUMAN || this.selected === null) return;
+        if (!state || state.winner || state.turn !== this.humanSide || this.selected === null) return;
         const selPos = cellWorld(this.selected);
         this.selectedRing.position.set(selPos.x, 0.16, selPos.z);
         this.selectedRing.visible = true;
-        const moves = legalMovesFor(state, HUMAN).filter((m) => m.from === this.selected);
+        const moves = legalMovesFor(state, this.humanSide).filter((m) => m.from === this.selected);
         let stepIndex = 0;
         let jumpIndex = 0;
         for (const move of moves) {
@@ -450,8 +462,8 @@ export class EscaquesGame {
             if (state.alive[p - 1]) aliveNames.push(PLAYER_NAMES[p]);
         }
         const turnLabel = state.winner
-            ? (state.winner === HUMAN ? "あなたの勝利です" : PLAYER_NAMES[state.winner] + "の勝利です")
-            : (state.turn === HUMAN ? "あなたの番です" : PLAYER_NAMES[state.turn] + "の番です");
+            ? (state.winner === this.humanSide ? "あなたの勝利です" : PLAYER_NAMES[state.winner] + "の勝利です")
+            : (state.turn === this.humanSide ? "あなたの番です" : PLAYER_NAMES[state.turn] + "の番です");
         setText(ui.statusText, "残存軍勢：" + aliveNames.join(" / ") + "｜" + turnLabel);
         if (message) setText(ui.gameMessage, message);
     }
@@ -542,7 +554,7 @@ export class EscaquesGame {
         this.lastY = event.clientY;
         if (Math.abs(dx) + Math.abs(dy) > 2) this.dragMoved = true;
         if (!this.dragMoved) return;
-        this.cam.azimuth = clamp(this.cam.azimuth - dx * 0.004, -1.0, 1.0);
+        this.cam.azimuth = clamp(this.cam.azimuth - dx * 0.004, this.cam.baseAzimuth - 1.05, this.cam.baseAzimuth + 1.05);
         this.cam.elevation = clamp(this.cam.elevation + dy * 0.003, 0.42, 1.3);
         this.applyCamera();
     }
@@ -582,11 +594,11 @@ export class EscaquesGame {
 
     handleCellPick(index) {
         const state = this.state;
-        if (!state || state.winner || state.turn !== HUMAN) return;
+        if (!state || state.winner || state.turn !== this.humanSide) return;
         this.ensureAudio();
         const piece = state.board[index];
-        if (piece && piece.player === HUMAN) {
-            const hasMove = legalMovesFor(state, HUMAN).some((m) => m.from === index);
+        if (piece && piece.player === this.humanSide) {
+            const hasMove = legalMovesFor(state, this.humanSide).some((m) => m.from === index);
             this.selected = hasMove ? index : null;
             this.syncHighlights();
             if (this.selected !== null) this.playTone(540, 0.06, 0.08);
@@ -594,7 +606,7 @@ export class EscaquesGame {
             return;
         }
         if (this.selected !== null) {
-            const move = legalMovesFor(state, HUMAN).find((m) => m.from === this.selected && m.to === index);
+            const move = legalMovesFor(state, this.humanSide).find((m) => m.from === this.selected && m.to === index);
             if (move) {
                 this.commitMove(move);
                 return;
@@ -630,12 +642,12 @@ export class EscaquesGame {
         }
         const elimNote = this.noteEliminations(this.state);
         this.syncHUD(elimNote || (captured ? "獲りました！" : null));
-        if (this.state.turn !== HUMAN) void this.runCom(this.comToken);
+        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
     }
 
     finishGame() {
         this.syncHighlights();
-        if (this.state.winner === HUMAN) {
+        if (this.state.winner === this.humanSide) {
             this.playTone(659, 0.12, 0.12);
             this.playTone(880, 0.2, 0.12);
             this.syncHUD("勝利！星々の環を制しました。");
@@ -647,7 +659,7 @@ export class EscaquesGame {
 
     async runCom(token) {
         await pacer(550);
-        while (!this.destroyed && token === this.comToken && this.state && !this.state.winner && this.state.turn !== HUMAN) {
+        while (!this.destroyed && token === this.comToken && this.state && !this.state.winner && this.state.turn !== this.humanSide) {
             this.setMessage(PLAYER_NAMES[this.state.turn] + "が考え中…");
             const move = chooseAiMove(this.state, this.difficultyId, this.rng);
             if (!move) break;
@@ -684,6 +696,7 @@ function bindEscaquesEvents(game) {
     };
     listen(ui.variantSelect, "change", () => game.setVariant(ui.variantSelect.value));
     listen(ui.difficultySelect, "change", () => game.setDifficulty(ui.difficultySelect.value));
+    listen(ui.sideSelect, "change", () => game.setHandicap(Number(ui.sideSelect.value) || 1));
     listen(ui.restartButton, "click", () => game.restart());
     listen(game.container, "pointerdown", (event) => game.handlePointerDown(event));
     listen(game.container, "pointermove", (event) => game.handlePointerMove(event));
@@ -695,6 +708,7 @@ const ui = {
     container: document.getElementById("scene"),
     variantSelect: document.getElementById("variantSelect"),
     difficultySelect: document.getElementById("difficultySelect"),
+    sideSelect: document.getElementById("sideSelect"),
     restartButton: document.getElementById("restartButton"),
     gameMessage: document.getElementById("gameMessage"),
     statusText: document.getElementById("statusText")

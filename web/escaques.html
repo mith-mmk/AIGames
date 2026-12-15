@@ -27,6 +27,14 @@
                 <option value="bishop">近代式（クイーン＝ビショップ）</option>
             </select>
         </label>
+        <label>あなたの宮
+            <select id="sideSelect">
+                <option value="1" selected>第1宮</option>
+                <option value="2">第2宮</option>
+                <option value="3">第3宮</option>
+                <option value="4">第4宮</option>
+            </select>
+        </label>
         <label>COMの強さ
             <select id="difficultySelect">
                 <option value="beginner">初心者</option>
@@ -38,7 +46,7 @@
         </label>
         <button id="restartButton" type="button">最初から</button>
     </div>
-    <p class="escaques-note">ドラッグで回転、ホイールでズーム。駒をクリックして選び、行き先をクリックします。あなたは第1宮です。</p>
+    <p class="escaques-note">ドラッグで回転、ホイールでズーム。駒をクリックして選び、行き先をクリックします。選んだ宮で対局します。</p>
     <details class="help">
         <summary>ルールと操作方法・駒の動き</summary>
         <ul>

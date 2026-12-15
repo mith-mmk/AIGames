@@ -28,6 +28,7 @@ export class HazardGame {
         this.state = null;
         this.variantId = (ui.variantSelect && ui.variantSelect.value) || "traditional";
         this.difficultyId = (ui.difficultySelect && ui.difficultySelect.value) || "medium";
+        this.playerIsCaster = !(ui.roleSelect && ui.roleSelect.value === "banker");
         this.rng = createRng(445566);
         this.diceMeshes = [];
         this.diceRest = [];
@@ -282,9 +283,12 @@ export class HazardGame {
         this.variantId = variantId;
         this.busy = false;
         this.state = createGame(this.variantId);
+        this.state.caster = this.playerIsCaster ? "player" : "com";
         this.snapDice([6, 3]);
         this.syncChips();
-        this.syncHUD("新しい対局を開始しました。あなたがキャスターです。");
+        this.syncHUD(this.playerIsCaster
+            ? "新しい対局を開始しました。あなたがキャスターです。"
+            : "新しい対局を開始しました。あなたがバンカーです。相手が投げます。");
         this.updateControls();
         void this.advance(this.token);
     }
@@ -299,6 +303,11 @@ export class HazardGame {
 
     setDifficulty(difficultyId) {
         this.difficultyId = difficultyId;
+    }
+
+    setRole(playerIsCaster) {
+        this.playerIsCaster = playerIsCaster;
+        this.reset(this.variantId);
     }
 
     syncHUD(message) {
@@ -587,6 +596,7 @@ function bindHazardEvents(game) {
         if (element) element.addEventListener(type, handler);
     };
     listen(ui.variantSelect, "change", () => game.setVariant(ui.variantSelect.value));
+    listen(ui.roleSelect, "change", () => game.setRole(ui.roleSelect.value !== "banker"));
     listen(ui.difficultySelect, "change", () => game.setDifficulty(ui.difficultySelect.value));
     listen(ui.restartButton, "click", () => game.restart());
     listen(ui.rollButton, "click", () => { void game.doThrow(game.token); });
@@ -610,6 +620,7 @@ const ui = {
     container: document.getElementById("scene"),
     variantSelect: document.getElementById("variantSelect"),
     difficultySelect: document.getElementById("difficultySelect"),
+    roleSelect: document.getElementById("roleSelect"),
     restartButton: document.getElementById("restartButton"),
     rollButton: document.getElementById("rollButton"),
     stakeRow: document.getElementById("stakeRow"),

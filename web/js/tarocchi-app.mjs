@@ -49,6 +49,7 @@ export class TarocchiGame {
         this.state = null;
         this.variantId = (ui.variantSelect && ui.variantSelect.value) || "three";
         this.difficultyId = (ui.difficultySelect && ui.difficultySelect.value) || "medium";
+        this.humanSeat = ui.sideSelect ? (Number(ui.sideSelect.value) || 0) : 0;
         this.rng = createRng(271828);
         this.faceMaterials = new Map();
         this.backMaterial = null;
@@ -57,7 +58,7 @@ export class TarocchiGame {
         this.trickMeshes = [];
         this.talonMeshes = [];
         this.selectedTalonId = null;
-        this.cam = { azimuth: 0, elevation: 0.95, distance: 14 };
+        this.cam = { azimuth: 0, baseAzimuth: 0, elevation: 0.95, distance: 14 };
         this.dragging = false;
         this.dragMoved = false;
         this.lastX = 0;
@@ -70,7 +71,7 @@ export class TarocchiGame {
     }
 
     seatLabel(seat) {
-        return seat === 0 ? "あなた" : "相手" + seat;
+        return seat === this.humanSeat ? "あなた" : "相手" + seat;
     }
 
     seatAngle(seat) {
@@ -246,12 +247,12 @@ export class TarocchiGame {
         const dirZ = Math.sin(angle);
         const tangentX = -dirZ;
         const tangentZ = dirX;
-        const radius = seat === 0 ? 4.0 : 4.3;
+        const radius = seat === this.humanSeat ? 4.0 : 4.3;
         // Opponent hands render as neat face-down stacks; only the human
         // hand fans out so every card stays clickable.
-        const spread = seat === 0 ? Math.min(6.4, total * 0.5) : total * 0.03;
+        const spread = seat === this.humanSeat ? Math.min(6.4, total * 0.5) : total * 0.03;
         const along = total <= 1 ? 0 : -spread / 2 + slot * (spread / (total - 1));
-        const fan = seat === 0 && total > 1 ? (slot / (total - 1) - 0.5) * 0.5 : 0;
+        const fan = seat === this.humanSeat && total > 1 ? (slot / (total - 1) - 0.5) * 0.5 : 0;
         return {
             x: dirX * radius + tangentX * along,
             z: dirZ * radius + tangentZ * along,
@@ -272,7 +273,7 @@ export class TarocchiGame {
         const state = this.state;
         if (!state) return;
         const legalIds = new Set(
-            state.phase === "play" && state.turn === 0
+            state.phase === "play" && state.turn === this.humanSeat
                 ? legalPlays(state).map((c) => c.id)
                 : []
         );
@@ -286,13 +287,13 @@ export class TarocchiGame {
                 }
                 const card = hand[slot];
                 const pose = this.handPose(seat, slot, hand.length);
-                const lifted = seat === 0 && legalIds.has(card.id) ? 0.1 : 0.04;
+                const lifted = seat === this.humanSeat && legalIds.has(card.id) ? 0.1 : 0.04;
                 mesh.position.set(pose.x, lifted + slot * 0.003, pose.z);
                 mesh.rotation.set(0, pose.rotY, 0);
-                this.setCardFace(mesh, seat === 0 ? card : null);
+                this.setCardFace(mesh, seat === this.humanSeat ? card : null);
                 mesh.visible = true;
                 mesh.traverse((child) => {
-                    child.userData.cardId = seat === 0 ? card.id : null;
+                    child.userData.cardId = seat === this.humanSeat ? card.id : null;
                 });
             });
         }
@@ -314,7 +315,7 @@ export class TarocchiGame {
                 const card = state.talon[i];
                 mesh.position.set(-1.1 + i * 1.15, this.selectedTalonId === card.id ? 0.22 : 0.06, -3.4);
                 mesh.rotation.set(0, 0.12 * (i - 1), 0);
-                this.setCardFace(mesh, state.dealer === 0 ? card : null);
+                this.setCardFace(mesh, state.dealer === this.humanSeat ? card : null);
                 mesh.visible = true;
                 mesh.traverse((child) => { child.userData.talonId = card.id; });
             } else {
@@ -337,7 +338,7 @@ export class TarocchiGame {
             ui.nextHandButton.classList.toggle("hidden", !showNext);
         }
         if (ui.talonDoneButton) {
-            const showDone = state.phase === "talon" && state.dealer === 0;
+            const showDone = state.phase === "talon" && state.dealer === this.humanSeat;
             ui.talonDoneButton.classList.toggle("hidden", !showDone);
         }
         if (message) setText(ui.gameMessage, message);
@@ -350,13 +351,13 @@ export class TarocchiGame {
     afterDeal() {
         const state = this.state;
         this.selectedTalonId = null;
-        if (state.phase === "talon" && state.dealer !== 0) {
+        if (state.phase === "talon" && state.dealer !== this.humanSeat) {
             this.state = autoTalon(state);
-            this.syncAll("相手がディーラーです。" + (this.state.turn === 0 ? "あなたの番です。" : "相手の番です。"));
-            if (this.state.turn !== 0) void this.runCom(this.token);
+            this.syncAll("相手がディーラーです。" + (this.state.turn === this.humanSeat ? "あなたの番です。" : "相手の番です。"));
+            if (this.state.turn !== this.humanSeat) void this.runCom(this.token);
             return;
         }
-        this.syncAll(state.dealer === 0
+        this.syncAll(state.dealer === this.humanSeat
             ? "あなたがディーラーです。塔（タロン）のカードをクリックし、交換する手札をクリックしてください。"
             : "対局を開始しました。");
     }
@@ -365,6 +366,10 @@ export class TarocchiGame {
         this.token += 1;
         this.variantId = variantId;
         this.state = createGame(this.variantId, this.rng);
+        if (this.humanSeat >= this.state.players) this.humanSeat = 0;
+        this.cam.baseAzimuth = Math.PI / 2 - this.seatAngle(this.humanSeat);
+        this.cam.azimuth = this.cam.baseAzimuth;
+        this.applyCamera();
         this.afterDeal();
     }
 
@@ -374,6 +379,11 @@ export class TarocchiGame {
 
     setVariant(variantId) {
         this.reset(variantId);
+    }
+
+    setHandicap(seat) {
+        this.humanSeat = seat;
+        this.reset(this.variantId);
     }
 
     setDifficulty(difficultyId) {
@@ -464,7 +474,7 @@ export class TarocchiGame {
         this.lastY = event.clientY;
         if (Math.abs(dx) + Math.abs(dy) > 2) this.dragMoved = true;
         if (!this.dragMoved) return;
-        this.cam.azimuth = clamp(this.cam.azimuth - dx * 0.004, -1.0, 1.0);
+        this.cam.azimuth = clamp(this.cam.azimuth - dx * 0.004, this.cam.baseAzimuth - 1.05, this.cam.baseAzimuth + 1.05);
         this.cam.elevation = clamp(this.cam.elevation + dy * 0.003, 0.42, 1.3);
         this.applyCamera();
     }
@@ -497,7 +507,7 @@ export class TarocchiGame {
     pick(event) {
         const state = this.state;
         if (!state) return;
-        if (state.phase === "talon" && state.dealer === 0) {
+        if (state.phase === "talon" && state.dealer === this.humanSeat) {
             const talonMeshes = this.talonMeshes.filter((m) => m.visible);
             const talonHit = this.raycastMeshes(event, talonMeshes);
             if (talonHit && talonHit.userData.talonId) {
@@ -507,7 +517,7 @@ export class TarocchiGame {
                 return;
             }
             if (this.selectedTalonId) {
-                const handMeshes = this.handMeshes[0].filter((m) => m.visible);
+                const handMeshes = this.handMeshes[this.humanSeat].filter((m) => m.visible);
                 const handHit = this.raycastMeshes(event, handMeshes);
                 if (handHit && handHit.userData.cardId) {
                     try {
@@ -522,25 +532,25 @@ export class TarocchiGame {
             }
             return;
         }
-        if (state.phase !== "play" || state.turn !== 0) return;
-        const handMeshes = this.handMeshes[0].filter((m) => m.visible);
+        if (state.phase !== "play" || state.turn !== this.humanSeat) return;
+        const handMeshes = this.handMeshes[this.humanSeat].filter((m) => m.visible);
         const hit = this.raycastMeshes(event, handMeshes);
         if (hit && hit.userData.cardId) this.handleCardPick(hit.userData.cardId);
     }
 
     handleTalonDone() {
         const state = this.state;
-        if (!state || state.phase !== "talon" || state.dealer !== 0) return;
+        if (!state || state.phase !== "talon" || state.dealer !== this.humanSeat) return;
         this.ensureAudio();
         this.selectedTalonId = null;
         this.state = finishTalon(state);
-        this.syncAll(this.state.turn === 0 ? "あなたの番です。" : "相手の番です。");
-        if (this.state.turn !== 0) void this.runCom(this.token);
+        this.syncAll(this.state.turn === this.humanSeat ? "あなたの番です。" : "相手の番です。");
+        if (this.state.turn !== this.humanSeat) void this.runCom(this.token);
     }
 
     handleCardPick(cardId) {
         const state = this.state;
-        if (!state || state.phase !== "play" || state.turn !== 0) return;
+        if (!state || state.phase !== "play" || state.turn !== this.humanSeat) return;
         this.ensureAudio();
         const legal = legalPlays(state).some((c) => c.id === cardId);
         if (!legal) {
@@ -566,12 +576,12 @@ export class TarocchiGame {
         }
         if (state.trick.length === 0 && before.trick.length === state.players - 1) {
             this.syncAll("トリックは" + this.seatLabel(state.leader) + "が取りました。" +
-                (state.turn === 0 ? "あなたの番です。" : ""));
-            if (state.turn !== 0) void this.runCom(this.token, 650);
+                (state.turn === this.humanSeat ? "あなたの番です。" : ""));
+            if (state.turn !== this.humanSeat) void this.runCom(this.token, 650);
             return;
         }
-        this.syncAll(state.turn === 0 ? "あなたの番です。" : null);
-        if (state.turn !== 0) void this.runCom(this.token, 600);
+        this.syncAll(state.turn === this.humanSeat ? "あなたの番です。" : null);
+        if (state.turn !== this.humanSeat) void this.runCom(this.token, 600);
     }
 
     handEndMessage() {
@@ -591,7 +601,7 @@ export class TarocchiGame {
     finishMatch() {
         const state = this.state;
         if (state.winner >= 0) {
-            const youWon = state.winner === 0;
+            const youWon = state.winner === this.humanSeat;
             this.playTone(youWon ? 880 : 220, 0.22, 0.13);
             this.setMessage("対局終了！" + (youWon ? "あなたの勝利です。" : this.seatLabel(state.winner) + "の勝利です。"));
         } else {
@@ -601,7 +611,7 @@ export class TarocchiGame {
 
     async runCom(token, delayMs) {
         await pacer(delayMs || 620);
-        while (!this.destroyed && token === this.token && this.state && this.state.phase === "play" && this.state.turn !== 0) {
+        while (!this.destroyed && token === this.token && this.state && this.state.phase === "play" && this.state.turn !== this.humanSeat) {
             const cardId = chooseAiPlay(this.state, this.difficultyId, this.rng);
             if (!cardId) break;
             const before = this.state;
@@ -615,14 +625,14 @@ export class TarocchiGame {
             const trickDone = before.trick.length === this.state.players - 1 && this.state.trick.length === 0;
             if (trickDone) {
                 this.syncAll("トリックは" + this.seatLabel(this.state.leader) + "が取りました。" +
-                    (this.state.turn === 0 ? "あなたの番です。" : ""));
+                    (this.state.turn === this.humanSeat ? "あなたの番です。" : ""));
                 await pacer(760);
             } else {
                 this.syncAll(null);
                 await pacer(520);
             }
         }
-        if (!this.destroyed && token === this.token && this.state && this.state.phase === "play" && this.state.turn === 0) {
+        if (!this.destroyed && token === this.token && this.state && this.state.phase === "play" && this.state.turn === this.humanSeat) {
             this.syncAll("あなたの番です。");
         }
     }
@@ -651,6 +661,7 @@ function bindTarocchiEvents(game) {
     };
     listen(ui.variantSelect, "change", () => game.setVariant(ui.variantSelect.value));
     listen(ui.difficultySelect, "change", () => game.setDifficulty(ui.difficultySelect.value));
+    listen(ui.sideSelect, "change", () => game.setHandicap(Number(ui.sideSelect.value) || 0));
     listen(ui.restartButton, "click", () => game.restart());
     listen(ui.nextHandButton, "click", () => game.handleNextHand());
     listen(ui.talonDoneButton, "click", () => game.handleTalonDone());
@@ -664,6 +675,7 @@ const ui = {
     container: document.getElementById("scene"),
     variantSelect: document.getElementById("variantSelect"),
     difficultySelect: document.getElementById("difficultySelect"),
+    sideSelect: document.getElementById("sideSelect"),
     restartButton: document.getElementById("restartButton"),
     nextHandButton: document.getElementById("nextHandButton"),
     talonDoneButton: document.getElementById("talonDoneButton"),

@@ -15,7 +15,6 @@ import {
     rollDiceType
 } from "./grandeacedrex-core.mjs";
 
-const HUMAN = 1;
 const SIZE = 12;
 const CELL = 0.95;
 const TYPE_LABELS = {
@@ -65,6 +64,7 @@ export class GrandeAcedrexGame {
         this.state = null;
         this.variantId = (ui.variantSelect && ui.variantSelect.value) || "open";
         this.difficultyId = (ui.difficultySelect && ui.difficultySelect.value) || "medium";
+        this.humanSide = ui.sideSelect && ui.sideSelect.value === "second" ? 2 : 1;
         this.rng = createRng(606060);
         this.geometryCache = new Map();
         this.materials = {};
@@ -327,7 +327,10 @@ export class GrandeAcedrexGame {
         this.state = createGame(this.variantId);
         this.syncPieces();
         this.syncHighlights();
-        this.syncHUD("新しい対局を開始しました。あなたの番です。");
+        this.syncHUD(this.humanSide === 2
+            ? "新しい対局を開始しました。相手が先手です。"
+            : "新しい対局を開始しました。あなたの番です。");
+        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
         this.updateControls();
     }
 
@@ -337,6 +340,11 @@ export class GrandeAcedrexGame {
 
     setVariant(variantId) {
         this.reset(variantId);
+    }
+
+    setHandicap(side) {
+        this.humanSide = side === 2 ? 2 : 1;
+        this.reset(this.variantId);
     }
 
     setDifficulty(difficultyId) {
@@ -377,7 +385,7 @@ export class GrandeAcedrexGame {
                 this.checkRing.visible = true;
             }
         }
-        if (state.winner || state.turn !== HUMAN || this.selected === null) return;
+        if (state.winner || state.turn !== this.humanSide || this.selected === null) return;
         const selPos = cellWorld(this.selected);
         this.selectedRing.position.set(selPos.x, 0.07, selPos.z);
         this.selectedRing.visible = true;
@@ -410,11 +418,11 @@ export class GrandeAcedrexGame {
             ? (state.diceType ? "サイコロ：" + TYPE_LABELS[state.diceType] : "サイコロ未定")
             : "";
         const checkText = !state.winner && isInCheck(state, state.turn)
-            ? (state.turn === HUMAN ? "（王手がかかっています！）" : "（相手の王に王手！）")
+            ? (state.turn === this.humanSide ? "（王手がかかっています！）" : "（相手の王に王手！）")
             : "";
         const turnLabel = state.winner
-            ? (state.winner === HUMAN ? "あなたの勝利です" : "相手の勝利です")
-            : (state.turn === HUMAN ? "あなたの番です" : "相手の番です");
+            ? (state.winner === this.humanSide ? "あなたの勝利です" : "相手の勝利です")
+            : (state.turn === this.humanSide ? "あなたの番です" : "相手の番です");
         setText(ui.statusText, (diceText ? diceText + "｜" : "") + turnLabel + checkText);
         if (message) setText(ui.gameMessage, message);
         this.updateControls();
@@ -425,7 +433,7 @@ export class GrandeAcedrexGame {
         if (!ui.diceButton) return;
         const state = this.state;
         const show = !!state && state.variant.dice && !state.winner &&
-            state.turn === HUMAN && !state.diceType && !this.busy;
+            state.turn === this.humanSide && !state.diceType && !this.busy;
         ui.diceButton.disabled = !show;
         ui.diceButton.classList.toggle("hidden", !state || !state.variant.dice);
     }
@@ -560,7 +568,7 @@ export class GrandeAcedrexGame {
 
     handleCellPick(index) {
         const state = this.state;
-        if (!state || state.winner || state.turn !== HUMAN || this.busy) return;
+        if (!state || state.winner || state.turn !== this.humanSide || this.busy) return;
         this.ensureAudio();
         if (state.variant.dice && !state.diceType) {
             this.setMessage("まず「サイコロを振る」を押してください。");
@@ -568,7 +576,7 @@ export class GrandeAcedrexGame {
         }
         const piece = state.board[index];
         const moves = legalMoves(state);
-        if (piece && piece.player === HUMAN) {
+        if (piece && piece.player === this.humanSide) {
             this.selected = moves.some((m) => m.from === index) ? index : null;
             this.syncHighlights();
             if (this.selected !== null) this.playTone(540, 0.06, 0.08);
@@ -600,12 +608,12 @@ export class GrandeAcedrexGame {
             return;
         }
         this.syncHUD(captured ? "獲りました！" : null);
-        if (this.state.turn !== HUMAN) void this.runCom(this.comToken);
+        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
     }
 
     finishGame() {
         this.syncHighlights();
-        if (this.state.winner === HUMAN) {
+        if (this.state.winner === this.humanSide) {
             this.playTone(659, 0.12, 0.12);
             this.playTone(880, 0.2, 0.12);
             this.syncHUD("勝利！詰み（またはステイルメイト）です。");
@@ -617,7 +625,7 @@ export class GrandeAcedrexGame {
 
     async handleDiceRoll() {
         const state = this.state;
-        if (!state || state.winner || state.turn !== HUMAN || state.diceType || this.busy) return;
+        if (!state || state.winner || state.turn !== this.humanSide || state.diceType || this.busy) return;
         this.ensureAudio();
         this.state = rollDiceType(state, this.rng);
         this.playTone(760, 0.08, 0.1);
@@ -640,7 +648,7 @@ export class GrandeAcedrexGame {
 
     async runCom(token) {
         await pacer(550);
-        while (!this.destroyed && token === this.comToken && this.state && !this.state.winner && this.state.turn !== HUMAN) {
+        while (!this.destroyed && token === this.comToken && this.state && !this.state.winner && this.state.turn !== this.humanSide) {
             if (this.state.variant.dice && !this.state.diceType) {
                 this.state = rollDiceType(this.state, this.rng);
                 this.syncHUD("相手のサイコロは「" + (TYPE_LABELS[this.state.diceType] || this.state.diceType) + "」…");
@@ -691,6 +699,7 @@ function bindGrandeEvents(game) {
     };
     listen(ui.variantSelect, "change", () => game.setVariant(ui.variantSelect.value));
     listen(ui.difficultySelect, "change", () => game.setDifficulty(ui.difficultySelect.value));
+    listen(ui.sideSelect, "change", () => game.setHandicap(ui.sideSelect.value === "second" ? 2 : 1));
     listen(ui.restartButton, "click", () => game.restart());
     listen(ui.diceButton, "click", () => { void game.handleDiceRoll(); });
     listen(game.container, "pointerdown", (event) => game.handlePointerDown(event));
@@ -703,6 +712,7 @@ const ui = {
     container: document.getElementById("scene"),
     variantSelect: document.getElementById("variantSelect"),
     difficultySelect: document.getElementById("difficultySelect"),
+    sideSelect: document.getElementById("sideSelect"),
     restartButton: document.getElementById("restartButton"),
     diceButton: document.getElementById("diceButton"),
     gameMessage: document.getElementById("gameMessage"),
