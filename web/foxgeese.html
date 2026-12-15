@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く中世の狐と雁。赤狐になって雁を狩るか、雁の群れで狐を囲め。">
+    <title>フォックス・アンド・ギース</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/foxgeese.css">
+</head>
+<body>
+<header>
+    <h1>フォックス・アンド・ギース</h1>
+</header>
+<main>
+    <p class="lead">1匹の赤狐と群れをなす雁との非対称な戦い。狐は跳んで雁を獲り、雁は狐を包囲せよ。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="フォックス・アンド・ギースの3D盤面"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="standard" selected>標準（15羽）</option>
+                <option value="sparse">荒野（13羽）</option>
+            </select>
+        </label>
+        <label>あなたの役
+            <select id="sideSelect">
+                <option value="fox" selected>狐</option>
+                <option value="geese">雁</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="fox-note">盤面をドラッグで回転、ホイールでズーム。駒をクリックして選び、行き先をクリックします。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>雁が先手です。雁は線沿いの空き点へ1歩だけ移動できます（獲ることはできません）。</li>
+            <li>狐は線沿いの空き点へ1歩移動するか、隣の雁を跳び越えてその先の空き点へ跳び、雁を獲れます。</li>
+            <li>狐の勝利：雁を7羽以下に減らすこと。雁の勝利：狐を包囲して動けなくすること。</li>
+            <li>操作方法：自分の駒をクリックして選択（金の点＝移動先、赤の点＝獲れる先）し、行き先をクリックします。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/foxgeese-app.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く黄道の環の占星術チェス、エスカケス。12宮の環に4軍勢が集う。">
+    <title>占星術盤上ゲーム（エスカケス）</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/escaques.css">
+</head>
+<body>
+<header>
+    <h1>占星術盤上ゲーム（エスカケス）</h1>
+</header>
+<main>
+    <p class="lead">黄道12宮×8環の円盤で繰り広げる占星術チェス。4つの軍勢が星の環をめぐります。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="エスカケスの3D盤面"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="ferz" selected>古式（クイーン＝フェルツ）</option>
+                <option value="bishop">近代式（クイーン＝ビショップ）</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="escaques-note">ドラッグで回転、ホイールでズーム。駒をクリックして選び、行き先をクリックします。あなたは第1宮です。</p>
+    <details class="help">
+        <summary>ルールと操作方法・駒の動き</summary>
+        <ul>
+            <li>盤は黄道12宮（12セクター）×8環の円盤です。手番は第1宮→第2宮→第3宮→第4宮の順。王を獲られるとその軍勢は脱落し、最後の王の勝利です。</li>
+            <li>駒：王（環・宮の1歩）、クイーン（古式では斜め1歩、近代式では斜め滑走）、アルフィル（環2・宮2の跳び）、騎士（環1宮2または環2宮1の跳び）、ルーク（同環を周回、または同宮を放射方向へ滑走）、ポーン（中心へ1歩、斜め獲り。中心の環でクイーンに昇格）。</li>
+            <li>環は12宮を一周してつながります（端はありません） periodic です。動けない軍勢は脱落します。</li>
+            <li>操作方法：自分の駒をクリックして選択（金の点＝移動先、赤い点＝獲れる先）、行き先をクリックします。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/escaques-app.mjs"></script>
+</body>
+</html>

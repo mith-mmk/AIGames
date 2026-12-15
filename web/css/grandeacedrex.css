@@ -1,0 +1,13 @@
+/* Grande Acedrex: note and hidden dice button reuse the medieval HUD. */
+
+.grande-note {
+    text-align: center;
+    color: #b8a67e;
+    font-size: 0.94rem;
+    margin: 2px 0 8px;
+}
+
+.hud.hidden,
+.hidden {
+    display: none;
+}

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く中世の競争ゲーム、タブリーズ。サイコロの役目で石を進め、相手をバーに追いやろう。">
+    <title>タブリーズ</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/tables.css">
+</head>
+<body>
+<header>
+    <h1>タブリーズ</h1>
+</header>
+<main>
+    <p class="lead">サイコロ2個で石を進める、中世の競争ゲーム。全ての石を上げ切った方が勝ちです。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="タブリーズの3D盤面"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="standard" selected>標準テーブルズ</option>
+                <option value="old">古式テーブルズ（正確上げ）</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="rollButton" type="button">ダイスを振る</button>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="tables-note">盤面をドラッグで回転、ホイールでズーム。石をクリックして選び、行き先をクリックします。バーにある石が優先です。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>毎ターン、サイコロ2個を振り、2つの目を使って石を進めます（ゾロ目は「標準」では4回、「古式」では2回使えます）。</li>
+            <li>相手の石が1個だけ置かれた点に着地すると、その石をバーに送り返せます。</li>
+            <li>バーにある石は、まず相手陣地に目通りに入らなければなりません。全ての石が自陣にあるときだけ、石を盤の外へ上げられます。</li>
+            <li>標準ルールでは、目が点より大きくても一番高い点の石を上げられます。古式ルールでは正確な目が必要です。</li>
+            <li>操作方法：「ダイスを振る」を押してから、動かす石と行き先を順にクリックします。上げ切る場合は右側のトレイをクリックします。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/tables-app.mjs"></script>
+</body>
+</html>

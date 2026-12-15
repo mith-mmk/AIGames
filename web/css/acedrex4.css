@@ -1,0 +1,8 @@
+/* Four-player chess: quadrant board note. */
+
+.acedrex4-note {
+    text-align: center;
+    color: #b8a67e;
+    font-size: 0.94rem;
+    margin: 2px 0 8px;
+}

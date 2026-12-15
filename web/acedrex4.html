@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描くLibro de los juegosの4人チェス。4勢力の王を倒し合い、最後の王になろう。">
+    <title>四人チェス（アセドレクス）</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/acedrex4.css">
+</head>
+<body>
+<header>
+    <h1>四人チェス（アセドレクス）</h1>
+</header>
+<main>
+    <p class="lead">8×8盤を4色に分けた「四季のチェス」。南・西・北・東の軍勢が王を奪い合います。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="四人チェスの3D盤面"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="ferz" selected>古式（クイーン＝フェルツ）</option>
+                <option value="bishop">近代式（クイーン＝ビショップ）</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="acedrex4-note">ドラッグで回転、ホイールでズーム。駒をクリックして選び、行き先をクリックします。あなたは南の軍勢です。</p>
+    <details class="help">
+        <summary>ルールと操作方法・駒の動き</summary>
+        <ul>
+            <li>手番は南→西→北→東の順です。王を獲られるとその軍勢は全て脱落します（駒は盤から消えます）。最後まで王を残した軍勢の勝利です。</li>
+            <li>王手の強制はありません。王を直接獲れる局面では、獲って脱落させるのが最善です。</li>
+            <li>駒：王（1歩）、クイーン（古式では斜め1歩のフェルツ、近代式では斜め滑走）、アルフィル（斜め2マス跳び）、騎士（ナイト跳び）、ルーク（縦横滑走）、ポーン（各陣地から盤を横切る方向へ1歩、斜め獲り。対辺でクイーンに昇格）。</li>
+            <li>動けない軍勢は脱落します。</li>
+            <li>操作方法：自分の駒をクリックして選択（金の点＝移動先、赤い点＝獲れる先）、行き先をクリックします。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/acedrex4-app.mjs"></script>
+</body>
+</html>

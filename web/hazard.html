@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く中世のサイコロ賭博ハザード。メインを宣言して運命の2個を振ろう。">
+    <title>ハザード</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/hazard.css">
+</head>
+<body>
+<header>
+    <h1>ハザード</h1>
+</header>
+<main>
+    <p class="lead">キャスターはメイン（5〜9）を宣言し、2個のサイコロを振る。3連敗で役目が交代する中世の賭博ゲームです。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="ハザードの3D卓"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="traditional" selected>伝統ハザード（メイン制）</option>
+                <option value="quick">簡易ハザード（即決式）</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="rollButton" type="button" disabled>ダイスを振る</button>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <div class="hud hidden" id="stakeRow" aria-label="賭け金">
+        <span>賭け金：</span>
+        <button type="button" data-stake="5">5</button>
+        <button type="button" data-stake="10">10</button>
+        <button type="button" data-stake="25">25</button>
+        <button type="button" data-stake="50">50</button>
+    </div>
+    <div class="hud hidden" id="mainRow" aria-label="メインの宣言">
+        <span>メイン：</span>
+        <button type="button" data-main="5">5</button>
+        <button type="button" data-main="6">6</button>
+        <button type="button" data-main="7">7</button>
+        <button type="button" data-main="8">8</button>
+        <button type="button" data-main="9">9</button>
+    </div>
+    <p class="hazard-note">盤面をドラッグで回転、ホイールでズーム。所持金を全て失った方が負けです。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>伝統ルール：キャスターは投げる前にメイン（5〜9）を宣言します。初投げでメインが出れば勝利（ニック）、2か3が出れば敗北（アウト）です。</li>
+            <li>初投げで11・12が出た場合はメインにより決着が変わります（メイン5・9：両方敗北／メイン6・8：12のみ勝利／メイン7：11のみ勝利）。</li>
+            <li>その他の合計は「チャンス」となり、次にチャンスが出れば勝利、メインが出れば敗北です。</li>
+            <li>簡易ルール：初投げで5・9が出れば勝利、2・3・12が出れば敗北、その他はポイントとなり、ポイント再現で勝利・5か9で敗北です。</li>
+            <li>キャスターが3連敗すると役目が相手に交代します。賭け金は同額を相手が受けます。操作方法は画面のボタンで賭け金・メインを選び、「ダイスを振る」を押します。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/hazard-app.mjs"></script>
+</body>
+</html>

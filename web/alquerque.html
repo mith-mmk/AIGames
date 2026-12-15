@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く中世の跳躍ゲーム、アルケルク。斜めの格子を跳んで相手の駒を獲ろう。">
+    <title>アルケルク</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/alquerque.css">
+</head>
+<body>
+<header>
+    <h1>アルケルク</h1>
+</header>
+<main>
+    <p class="lead">5×5の斜格子盤で駆け回る跳躍ゲーム。相手の駒を跳び越えて獲り、連鎖でまとめて獲ろう。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="アルケルクの3D盤面"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="mandatory" selected>捕獲必須（標準）</option>
+                <option value="optional">捕獲自由</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="alq-note">盤面をドラッグで回転、ホイールでズーム。駒をクリックして選び、行き先をクリックします。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>線で結ばれた隣の点へ1歩移動できます。斜めの線は格子の偶数点同士を結びます。</li>
+            <li>隣り合う相手の駒を跳び越え、その先が空いていれば獲れます。連続して跳べる場合は最後まで跳び続けます。</li>
+            <li>標準ルールでは獲れる跳躍がある場合は必ず獲らなければなりません（「捕獲自由」では任意です）。</li>
+            <li>相手の駒を全て獲るか、相手を動けなくすれば勝利です。</li>
+            <li>操作方法：自分の駒をクリックして選択（金の点＝移動先、赤の点＝獲れる先）し、行き先をクリックします。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/alquerque-app.mjs"></script>
+</body>
+</html>

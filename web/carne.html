@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsと中世スペイン様式デッキで描くトリックテイキング、カルネ。切り札を見極めて点を集めよう。">
+    <title>カルネ</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/carne.css">
+</head>
+<body>
+<header>
+    <h1>カルネ</h1>
+</header>
+<main>
+    <p class="lead">中世スペイン様式のデッキ（金貨・聖杯・剣・杖）で競うトリックテイキング。山札の切り札が勝敗を分けます。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="カルネの3D卓"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="trump" selected>切り札あり（山札めくり）</option>
+                <option value="notrump">切り札なし（同筋勝負）</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="restartButton" type="button">最初から</button>
+        <button id="nextHandButton" type="button" class="hidden">次の手へ</button>
+    </div>
+    <p class="carne-note">盤面をドラッグで回転、ホイールでズーム。手札のカード（浮き上がっているもの）をクリックして出します。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>4人で11トリックを競います。リードに同筋のカードがあれば同筋を出さなければなりません（切り札ありルールでは同筋がない場合のみ切り札を出せます）。</li>
+            <li>切り札あり：山札の一番上をめくった筋が切り札です。切り札は筋を問わず最も強く、切り札同士では数字の大きい方が勝ちます。切り札なし：リードされた筋の中で一番大きいカードが勝ちます。</li>
+            <li>点は、王（レイ）3点・騎士（カバーリョ）2点・下僕（ソータ）1点です。トリックを取ると、その中の点が全て入ります。</li>
+            <li>1手（11トリック）ごとに点を通算し、通算50点に達したプレイヤーの勝利です（同点の場合は引き分け）。</li>
+            <li>操作方法：出せるカード（少し浮き上がります）をクリックします。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/carne-app.mjs"></script>
+</body>
+</html>

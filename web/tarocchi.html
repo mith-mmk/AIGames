@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsと中世タロット様式デッキで描くトリックテイキング、タロッキ。切り札21枚と愚者を駆使しよう。">
+    <title>タロッキ</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/tarocchi.css">
+</head>
+<body>
+<header>
+    <h1>タロッキ</h1>
+</header>
+<main>
+    <p class="lead">切り札21枚と愚者（エクスキューズ）を持つタロット・デッキでのトリックテイキング。点の入るカードを集めよう。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="タロッキの3D卓"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="three" selected>3人・78枚（標準）</option>
+                <option value="four">4人・78枚</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="restartButton" type="button">最初から</button>
+        <button id="talonDoneButton" type="button" class="hidden">塔の交換を終える</button>
+        <button id="nextHandButton" type="button" class="hidden">次の手へ</button>
+    </div>
+    <p class="tarocchi-note">ドラッグで回転、ホイールでズーム。出せるカードは少し浮き上がります。愚者はいつでも出せます。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>ディーラーは「塔（タロン）」のカードを自分の手札と交換できます（自分の番のとき、塔のカード→手札の順にクリックし、「塔の交換を終える」を押します）。</li>
+            <li>リードされた筋があれば同筋を出さなければなりません。同筋がない場合は切り札を出さなければなりません。愚者はいつでも「言い逃れ（エクスキューズ）」として出せ、トリックには勝てませんが点は持ち主に入ります。</li>
+            <li>トリックは一番大きな切り札、なければリード筋の一番大きなカードが取ります（切り札21が最強、1が最弱です）。</li>
+            <li>点：王5・女王4・騎士（カヴァリエ）3・ジャック2、切り札21と1は各2点、愚者は持ち主に2点。トリックを1つも取れなかったプレイヤーは10点減点（パット）です。</li>
+            <li>1手（全トリック）ごとに得点を累計し、通算100点で勝利です。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/tarocchi-app.mjs"></script>
+</body>
+</html>

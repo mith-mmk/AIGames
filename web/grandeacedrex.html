@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く12×12の大チェス、グランデ・アセドレクス。アンカやユニコーンなどの史料の駒で戦おう。">
+    <title>大チェス（グランデ・アセドレクス）</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/grandeacedrex.css">
+</head>
+<body>
+<header>
+    <h1>大チェス（グランデ・アセドレクス）</h1>
+</header>
+<main>
+    <p class="lead">12×12盤に1軍52個の駒を並べる巨大チェス。斜めに進んで直進するアンカや、跳んで斜め滑走するユニコーンが特徴です。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="大チェスの3D盤面"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="open" selected>通常ルール</option>
+                <option value="dice">サイコロ式（8面体）</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="diceButton" type="button" class="hidden">サイコロを振る</button>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="grande-note">ドラッグで回転、ホイールでズーム。駒をクリックして選び、行き先をクリックします。</p>
+    <details class="help">
+        <summary>ルールと操作方法・駒の動き</summary>
+        <ul>
+            <li>王：1歩＋初手のみ2マス跳躍。アンカ：斜め1歩の後に縦横へ滑走。ユニコーン：ナイト跳びの後に斜め滑走。ライオン：（3,0）と（3,1）の跳躍。ジラフ：（3,2）の跳躍（ゼブラ）。コカトリス：斜め滑走（現代のビショップ）。ルーク：縦横滑走。</li>
+            <li>ポーン：前進1歩・斜め獲り。最初の一手の2歩進みとアンパッサンはありません。最終段では、その列に元いた駒へ昇格します（g列はアンカ）。</li>
+            <li>勝利条件：詰み、またはステイルメイト（相手は動けない側の負け、という中世ルール）で勝ちです。</li>
+            <li>サイコロ式では、毎ターン8面体サイコロで動かせる駒の種類が決まります（1ポーン〜8王）。その種類を動かせない場合は番を終えます。</li>
+            <li>操作方法：自分の駒をクリックして選択（金の点＝移動先、赤い点＝獲れる先）、行き先をクリックします。王手がかかると王に赤い輪が出ます。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/grandeacedrex-app.mjs"></script>
+</body>
+</html>

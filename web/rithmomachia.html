@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く中世の「数の戦い」リトモマキア。算術の関係で相手の駒を獲り、色を変えよう。">
+    <title>リトモマキア</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/rithmomachia.css">
+</head>
+<body>
+<header>
+    <h1>リトモマキア</h1>
+</header>
+<main>
+    <p class="lead">「数の戦い」と呼ばれる中世の数学ゲーム。駒の上の数が鍵となり、関係を見抜いて獲ることで勝利します。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="リトモマキアの3D盤面"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="standard" selected>完全ルール</option>
+                <option value="beginner">入門ルール</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="rith-note">盤面をドラッグで回転、ホイールでズーム。自分の駒をクリックし、金の点（移動先）か赤い輪の相手駒をクリックします。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>駒の形で動きが決まります：丸駒は斜め1歩、三角駒は縦横ちょうど2歩跳び、四角駒は縦横ちょうど3歩（途中が空いていること）。ピラミッドは積まれた駒の形の動きができます。</li>
+            <li>獲り方は4通りです。出会い（同じ数に届く）、襲撃（自分の数×距離＝相手の数）、待ち伏せ（2個の味方駒の数の合計＝相手の数）、包囲（上下左右を敵に囲まれる）。獲った駒は相手の色に変わります。</li>
+            <li>勝利条件（完全ルール）：6個獲る（デ・コルポレ）、獲った駒の値の合計61（デ・ボニス）、相手陣地で等差数列など調和の取れた並びを作る（ヴィクトリア・マグナ）のいずれか。</li>
+            <li>入門ルールでは、待ち伏せと包囲と調和勝利はなく、代わりに相手のピラミッドを獲ると勝利です。</li>
+            <li>白と黒では駒の数が対称ではありません（ピラミッドの値も白91・黒190と異なります）。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/rithmomachia-app.mjs"></script>
+</body>
+</html>

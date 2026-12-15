@@ -1,0 +1,8 @@
+/* Escaques: ring board note under the HUD. */
+
+.escaques-note {
+    text-align: center;
+    color: #b8a67e;
+    font-size: 0.94rem;
+    margin: 2px 0 8px;
+}

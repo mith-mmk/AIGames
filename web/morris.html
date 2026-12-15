@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く中世の陣取りゲーム、ナイン・メンズ・モリス。ミルを作って相手の駒を取ろう。">
+    <title>ナイン・メンズ・モリス</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/morris.css">
+</head>
+<body>
+<header>
+    <h1>ナイン・メンズ・モリス</h1>
+</header>
+<main>
+    <p class="lead">三重の枡目盤で繰り広げる、中世から伝わる陣取りの駆け引き。ミル（一直線）を作って相手の駒を取ろう。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="モリスの3D盤面"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="standard" selected>九目並び（標準）</option>
+                <option value="nofly">九目並び（飛びなし）</option>
+                <option value="morris6">六目並び（小盤）</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="morris-note">盤面をドラッグで回転、ホイールでズーム。駒をクリックして配置・移動します。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>交互に自分の駒を空きの点へ置いていきます（配置フェーズ）。全て置き終えたら、線沿いに1歩ずつ移動します（移動フェーズ）。残り3個になると、盤上のどこへでも跳べます（飛びフェーズ。標準ルールのみ）。</li>
+            <li>自分の駒を3つ一直線に並べると「ミル」が成立し、相手の駒を1個取れます。ミルにある駒は取れません（全ての相手駒がミルにある場合はその限りではありません）。</li>
+            <li>相手の駒を2個以下にするか、相手を動けなくすると勝利です。</li>
+            <li>操作方法：置くフェーズでは空きの点をクリック／タップ。移動フェーズではまず自分の駒をクリックし、行き先の点をクリックします。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/morris-app.mjs"></script>
+</body>
+</html>
