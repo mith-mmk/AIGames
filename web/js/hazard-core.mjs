@@ -11,7 +11,7 @@ export const HAZARD_VARIANTS = Object.freeze([
 ]);
 
 const START_BALANCE = 100;
-const MAIN_RANKING = [6, 8, 5, 9, 7];
+const MAIN_RANKING = [7, 5, 9, 6, 8];
 
 function variantById(id) {
     const found = HAZARD_VARIANTS.find((v) => v.id === id);
@@ -167,18 +167,19 @@ export function comDecide(state, difficultyId, rng) {
     let main = null;
     if (state.variant.traditional) {
         const spread = difficultyId === "beginner" ? 5
-            : difficultyId === "easy" ? 3
-            : difficultyId === "medium" ? 2 : 1;
+            : difficultyId === "easy" ? 4
+            : difficultyId === "medium" ? 3 : 1;
         const rank = Math.min(spread - 1, Math.floor(rng() * spread));
-        if (difficultyId === "hell") main = MAIN_RANKING[Math.floor(rng() * 2)]; // 6 or 8
+        if (difficultyId === "hell") main = MAIN_RANKING[0]; // 7 has the highest win probability (49.29%)
+        else if (difficultyId === "hard") main = MAIN_RANKING[Math.floor(rng() * 3)]; // 7, 5, or 9
         else main = MAIN_RANKING[rank];
     }
-    const goodMain = main === 6 || main === 8;
+    const goodMain = main === 7 || main === 5 || main === 9;
     let wanted;
     if (difficultyId === "beginner") wanted = 5 + Math.floor(rng() * 21);
     else if (difficultyId === "easy") wanted = 10 + Math.floor(rng() * 11);
     else if (difficultyId === "medium") wanted = goodMain ? 25 : 10 + Math.floor(rng() * 11);
-    else wanted = goodMain ? 35 : 15;
+    else wanted = main === 7 ? 35 : goodMain ? 25 : 15;
     const stake = Math.max(1, Math.min(wanted, cap));
     void level;
     return { stake, main };

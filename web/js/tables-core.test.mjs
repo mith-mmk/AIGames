@@ -128,6 +128,33 @@ test("step-by-step sub moves consume dice and end the turn", () => {
     assert.equal(state.dice, null);
 });
 
+test("player 2 AI prefers making points and hitting over leaving blots", () => {
+    const state = createGame("standard");
+    state.points.fill(0);
+    state.points[0] = -1;
+    state.points[1] = -1;
+    state.points[2] = 1; // P1 blot at point 3
+    state.points[5] = -1; // P2 stone at point 6 (can hit with 3 or make point 2 with 4)
+    state.points[23] = 14;
+    state.turn = 2;
+    state.dice = [3, 1];
+    const move = chooseAiTurn(state, "hell", createRng(1));
+    assert.ok(move);
+    assert.ok(move.hits >= 1 || move.subs.some((s) => s.to === 0 || s.to === 1));
+});
+
+test("legalSubMoves exposes both move orders when final states match", () => {
+    const state = createGame("standard");
+    state.points.fill(0);
+    state.points[10] = 2;
+    state.points[20] = -15;
+    state.turn = 1;
+    state.dice = [3, 2];
+    const subs = legalSubMoves(state);
+    assert.ok(subs.some((s) => s.from === 10 && s.die === 3));
+    assert.ok(subs.some((s) => s.from === 10 && s.die === 2));
+});
+
 test("unknown variant is rejected", () => {
     assert.throws(() => createGame("fnords"), RangeError);
 });

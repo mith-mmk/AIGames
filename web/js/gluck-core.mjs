@@ -167,14 +167,42 @@ export function comRerollDecision(state, difficultyId, rng) {
     let chooseIndex = null;
     if (affordable) {
         const dice = next.dice.com;
-        const best = bestRerollIndex(dice);
+        const playerDice = next.dice.player;
+        const cmp = compareHands(dice, playerDice);
         if (difficultyId === "beginner") {
             if (rng() >= 0.6) chooseIndex = Math.floor(rng() * 3);
-        } else if (difficultyId === "easy") {
-            if (best.gain > 150 && rng() < 0.7) chooseIndex = best.index;
-        } else {
-            const threshold = difficultyId === "medium" ? 80 : difficultyId === "hard" ? 30 : 0;
-            if (best.gain > threshold) chooseIndex = best.index;
+        } else if (cmp <= 0) {
+            const standEv = cmp === 0 ? 0 : -next.paid.com;
+            let bestIdx = 0;
+            let bestEvGain = -Infinity;
+            let bestCanImprove = false;
+            for (let i = 0; i < 3; i += 1) {
+                let ev = 0;
+                let canImprove = false;
+                for (let val = 1; val <= 6; val += 1) {
+                    const trial = [...dice];
+                    trial[i] = val;
+                    const c = compareHands(trial, playerDice);
+                    if (c > cmp) canImprove = true;
+                    if (c > 0) ev += next.paid.player;
+                    else if (c < 0) ev -= next.paid.com + next.ante;
+                }
+                const evGain = ev / 6 - standEv;
+                if (evGain > bestEvGain || (evGain === bestEvGain && rerollGain(dice, i) > rerollGain(dice, bestIdx))) {
+                    bestEvGain = evGain;
+                    bestIdx = i;
+                    bestCanImprove = canImprove;
+                }
+            }
+            if (bestCanImprove) {
+                if (difficultyId === "easy") {
+                    if (bestEvGain > 0 && rng() < 0.7) chooseIndex = bestIdx;
+                } else if (difficultyId === "medium") {
+                    if (bestEvGain > -next.ante * 0.15 && rng() < 0.85) chooseIndex = bestIdx;
+                } else {
+                    if (bestEvGain > -next.ante * 0.55) chooseIndex = bestIdx;
+                }
+            }
         }
         void level;
     }

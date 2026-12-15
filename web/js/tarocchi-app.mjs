@@ -144,9 +144,9 @@ export class TarocchiGame {
         });
         this.edgeMaterial = new THREE.MeshStandardMaterial({ color: 0xd9bd8a, roughness: 0.85 });
 
-        const players = this.state.players;
+        const maxPlayers = 4;
         this.handMeshes = [];
-        for (let seat = 0; seat < players; seat += 1) {
+        for (let seat = 0; seat < maxPlayers; seat += 1) {
             this.handMeshes[seat] = [];
             for (let i = 0; i < 25; i += 1) {
                 const mesh = this.makeCardMesh();
@@ -156,7 +156,7 @@ export class TarocchiGame {
             }
         }
         this.trickMeshes = [];
-        for (let seat = 0; seat < players; seat += 1) {
+        for (let seat = 0; seat < maxPlayers; seat += 1) {
             const mesh = this.makeCardMesh();
             mesh.visible = false;
             this.scene.add(mesh);
@@ -297,9 +297,13 @@ export class TarocchiGame {
                 ? legalPlays(state).map((c) => c.id)
                 : []
         );
-        for (let seat = 0; seat < state.players; seat += 1) {
-            const hand = state.hands[seat];
+        for (let seat = 0; seat < this.handMeshes.length; seat += 1) {
             const pool = this.handMeshes[seat];
+            if (seat >= state.players) {
+                pool.forEach((mesh) => { mesh.visible = false; });
+                continue;
+            }
+            const hand = state.hands[seat];
             pool.forEach((mesh, slot) => {
                 if (slot >= hand.length) {
                     mesh.visible = false;

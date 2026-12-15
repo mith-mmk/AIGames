@@ -154,3 +154,27 @@ test("hell AI trumps in last to capture the king's points", () => {
     const choice = chooseAiPlay(state, "hell", createRng(4));
     assert.equal(choice, trumpCard(2).id);
 });
+
+test("leading the fool allows the next player to play any card", () => {
+    const state = createGame("three", createRng(2));
+    state.phase = "play";
+    state.hands = [
+        [card("coins", 3), trumpCard(7)],
+        [], []
+    ];
+    state.trick = [{ player: 1, card: foolCard() }];
+    state.turn = 0;
+    const plays = legalPlays(state).map((c) => c.id);
+    assert.ok(plays.includes(card("coins", 3).id));
+    assert.ok(plays.includes(trumpCard(7).id));
+});
+
+test("autoTalon does not swap away stronger hand cards for weaker talon cards", () => {
+    const state = createGame("three", createRng(5));
+    state.talon = [card("coins", 1), card("cups", 2), card("swords", 3)];
+    state.hands[state.dealer] = state.hands[state.dealer].map((c, idx) =>
+        idx < 3 ? card("batons", 10 + idx) : c
+    );
+    const after = autoTalon(state);
+    assert.deepEqual(after.talon.map((c) => c.id), [card("coins", 1).id, card("cups", 2).id, card("swords", 3).id]);
+});

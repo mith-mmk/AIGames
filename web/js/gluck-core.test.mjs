@@ -103,6 +103,17 @@ test("beginner COM usually passes on rerolls", () => {
     assert.ok(passes >= 20, "beginner should pass most rerolls, passed " + passes);
 });
 
+test("hell COM does not reroll an already winning hand", () => {
+    let state = createGame("reroll");
+    state = startRound(state, 10);
+    state = rollAll(state, diceRng([1, 2, 4, 6, 5, 2])); // player high 4, com high 6
+    state = playerReroll(state, null, diceRng([1]));
+    const before = [...state.dice.com];
+    state = comRerollDecision(state, "hell", diceRng([6]));
+    assert.deepEqual(state.dice.com, before);
+    assert.equal(state.pot, 20);
+});
+
 test("invalid moves are rejected", () => {
     const state = createGame("reroll");
     assert.throws(() => startRound(state, 0), RangeError);

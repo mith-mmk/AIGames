@@ -177,7 +177,7 @@ function signature(state) {
     return state.points.join(",") + "|" + state.bar.join(",") + "|" + state.off.join(",");
 }
 
-export function turnSequences(state) {
+function rawTurnSequences(state) {
     if ((!state.dice && !state.diceLeft) || state.winner) return [];
     const diceList = state.diceLeft ? [...state.diceLeft] : diceMovesFor(state);
     const results = [];
@@ -210,6 +210,12 @@ export function turnSequences(state) {
         const withHigh = filtered.filter((r) => r.subs[0] && r.subs[0].die === high);
         if (withHigh.length > 0) filtered = withHigh;
     }
+    return filtered;
+}
+
+export function turnSequences(state) {
+    const filtered = rawTurnSequences(state);
+    if (filtered.length === 0) return [];
     const seen = new Map();
     for (const seq of filtered) {
         const probe = cloneState(state);
@@ -241,7 +247,7 @@ export function legalSubMoves(state) {
     if (state.winner || !state.dice) return [];
     const seen = new Set();
     const out = [];
-    for (const seq of turnSequences(state)) {
+    for (const seq of rawTurnSequences(state)) {
         const sub = seq.subs[0];
         if (!sub) continue;
         const key = sub.from + "|" + sub.to + "|" + sub.die;
@@ -285,8 +291,9 @@ function evaluateAfter(state, me) {
     let oppMade = 0;
     let blots = 0;
     let oppBlots = 0;
+    const sign = me === 1 ? 1 : -1;
     for (let i = 0; i < 24; i += 1) {
-        const cell = state.points[i];
+        const cell = state.points[i] * sign;
         if (cell >= 2) made += 1;
         else if (cell === 1) blots += 1;
         else if (cell <= -2) oppMade += 1;

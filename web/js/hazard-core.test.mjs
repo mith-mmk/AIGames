@@ -103,12 +103,12 @@ test("busting a balance ends the match", () => {
     assert.equal(state.balances.player, 0);
 });
 
-test("hell COM chooses a strong main", () => {
+test("hell COM chooses the optimal main (7)", () => {
     const state = createGame("traditional");
     state.phase = "bet";
     for (let seed = 0; seed < 20; seed += 1) {
         const decision = comDecide(state, "hell", createRng(seed + 1));
-        assert.ok(decision.main === 6 || decision.main === 8);
+        assert.equal(decision.main, 7);
         assert.ok(decision.stake >= 1);
     }
 });

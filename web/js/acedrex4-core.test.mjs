@@ -29,7 +29,11 @@ test("setup fields four armies of twelve units", () => {
         assert.equal(units.filter((piece) => piece.type === "king").length, 1);
     }
     assert.equal(state.board[indexOf(0, 1)].type, "king"); // SW quadrant king
-    assert.equal(state.board[indexOf(0, 6)].type, "king"); // NW quadrant king
+    assert.equal(state.board[indexOf(1, 7)].type, "king"); // NW quadrant king
+    assert.equal(state.board[indexOf(7, 6)].type, "king"); // NE quadrant king
+    assert.equal(state.board[indexOf(6, 0)].type, "king"); // SE quadrant king
+    assert.equal(state.board[indexOf(0, 7)].type, "rook"); // NW corner rook
+    assert.equal(state.board[indexOf(7, 0)].type, "rook"); // SE corner rook
 });
 
 test("pawns advance toward the centre from each edge", () => {

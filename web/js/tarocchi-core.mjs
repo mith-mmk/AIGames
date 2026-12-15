@@ -133,15 +133,21 @@ export function autoTalon(state) {
     const next = cloneState(state);
     const dealer = next.dealer;
     const hand = next.hands[dealer];
-    const sortedHand = [...hand].sort((a, b) => talonValue(a) - talonValue(b));
-    const discardable = sortedHand.filter((c) => c.kind === "pip");
-    const pool = discardable.length >= next.talon.length ? discardable : sortedHand;
-    for (let i = 0; i < next.talon.length; i += 1) {
-        const giveIndex = hand.indexOf(pool[i]);
+    const sortedTalonIdx = next.talon
+        .map((_, idx) => idx)
+        .sort((a, b) => talonValue(next.talon[b]) - talonValue(next.talon[a]));
+    const candidates = [...hand].sort((a, b) => talonValue(a) - talonValue(b));
+    const discardable = candidates.filter((c) => c.kind === "pip");
+    const pool = discardable.length >= next.talon.length ? discardable : candidates;
+    for (let i = 0; i < sortedTalonIdx.length; i += 1) {
+        const tIdx = sortedTalonIdx[i];
+        const giveCard = pool[i];
+        if (!giveCard) break;
+        if (talonValue(next.talon[tIdx]) <= talonValue(giveCard)) break;
+        const giveIndex = hand.indexOf(giveCard);
         if (giveIndex < 0) continue;
-        const taken = next.talon[i];
-        const given = hand[giveIndex];
-        next.talon[i] = given;
+        const taken = next.talon[tIdx];
+        next.talon[tIdx] = giveCard;
         hand[giveIndex] = taken;
     }
     next.hands[dealer] = hand;
@@ -161,8 +167,11 @@ export function legalPlays(state) {
     const hand = state.hands[state.turn];
     const fool = hand.find((c) => c.kind === "fool") || null;
     if (state.trick.length === 0) return [...hand];
-    const ledSuit = state.trick.find((e) => e.card.kind !== "fool")?.card.suit || null;
-    const following = ledSuit ? hand.filter((c) => c.suit === ledSuit) : [];
+    const leadEntry = state.trick.find((e) => e.card.kind !== "fool") || null;
+    if (!leadEntry) return [...hand];
+    const following = leadEntry.card.kind === "trump"
+        ? hand.filter((c) => c.kind === "trump")
+        : hand.filter((c) => c.suit === leadEntry.card.suit);
     let base;
     if (following.length > 0) {
         base = following;

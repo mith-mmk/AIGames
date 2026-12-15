@@ -339,8 +339,22 @@ export class HazardGame {
         if (ui.mainRow) ui.mainRow.classList.toggle("hidden", !showMains);
         if (ui.rollButton) ui.rollButton.disabled = !showRoll;
         if (ui.stakeRow) {
-            ui.stakeRow.querySelectorAll("button").forEach((button) => {
-                button.disabled = !showStakes || Number(button.dataset.stake) > state.balances[state.caster];
+            const cap = state ? Math.min(state.balances.player, state.balances.com) : 0;
+            const buttons = [...ui.stakeRow.querySelectorAll("button")];
+            buttons.forEach((button, idx) => {
+                if (!button.dataset.baseStake) {
+                    button.dataset.baseStake = button.dataset.stake || "5";
+                    button.dataset.baseLabel = button.textContent || button.dataset.baseStake;
+                }
+                if (showStakes && cap > 0 && cap < 5 && idx === 0) {
+                    button.dataset.stake = String(cap);
+                    button.textContent = "全額 (" + cap + ")";
+                    button.disabled = false;
+                } else {
+                    button.dataset.stake = button.dataset.baseStake;
+                    button.textContent = button.dataset.baseLabel;
+                    button.disabled = !showStakes || Number(button.dataset.stake) > cap;
+                }
             });
         }
     }
@@ -525,7 +539,9 @@ export class HazardGame {
             const casterWon = after.lastOutcome === "win";
             const youBenefit = (before.caster === "player") === casterWon;
             this.playTone(youBenefit ? 880 : 220, 0.18, 0.12);
-            const roleNote = after.caster !== before.caster ? "キャスターは相手に交代しました。" : "";
+            const roleNote = after.caster !== before.caster
+                ? (after.caster === "player" ? "キャスターはあなたに交代しました。" : "キャスターは相手に交代しました。")
+                : "";
             this.syncHUD(diceText + "。" + who + (casterWon ? "の勝利！" : "の敗北。") + roleNote);
             return;
         }

@@ -15,7 +15,7 @@ import {
 
 const SIZE = BOARD_SIZE;
 const CELL = 0.98;
-const PLAYER_NAMES = ["", "南（あなた）", "西", "北", "東"];
+const PLAYER_NAMES = ["", "南", "西", "北", "東"];
 const PLAYER_COLORS = [0xe8dcc0, 0x9c4a34, 0x2e2a26, 0x5a6d80];
 
 function pacer(ms) {
@@ -636,7 +636,8 @@ export class Acedrex4Game {
                 return;
             }
             const elimNote = this.noteEliminations(this.state);
-            this.syncHUD(elimNote || "あなたの番です。");
+            const turnMsg = this.state.turn === this.humanSeat ? "あなたの番です。" : PLAYER_NAMES[this.state.turn] + "の番です。";
+            this.syncHUD(elimNote || turnMsg);
             await pacer(350);
         }
     }

@@ -45,9 +45,9 @@ const LOCAL_PAWNS = [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [3, 3]];
 
 function placeFor(player, u, v) {
     if (player === 1) return { x: u, y: v };
-    if (player === 2) return { x: u, y: 7 - v };
+    if (player === 2) return { x: v, y: 7 - u };
     if (player === 3) return { x: 7 - u, y: 7 - v };
-    return { x: 7 - u, y: v };
+    return { x: 7 - v, y: u };
 }
 
 export function createGame(variantId) {
