@@ -51,6 +51,7 @@ export class TablesGame {
         this.rng = createRng(112233);
         this.selected = null; // point index, "bar", or null
         this.stonePools = { 1: [], 2: [] };
+        this.trayMeshes = [];
         this.diceMeshes = [];
         this.diceRest = [];
         this.destMarker = null;
@@ -248,12 +249,15 @@ export class TablesGame {
     buildTrays() {
         const THREE = this.THREE;
         const trayMat = new THREE.MeshStandardMaterial({ color: 0x5a3a20, roughness: 0.8 });
+        this.trayMeshes = [];
         for (const zPos of [1.15, -1.15]) {
             const tray = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 1.5), trayMat);
             tray.position.set(6.55, 0.07, zPos);
             tray.castShadow = true;
             tray.receiveShadow = true;
+            tray.userData.zone = { type: "off", player: zPos > 0 ? 1 : 2 };
             this.scene.add(tray);
+            this.trayMeshes.push(tray);
         }
     }
 
@@ -472,7 +476,10 @@ export class TablesGame {
     }
 
     syncHighlights() {
-        for (const dot of this.destDots) dot.visible = false;
+        for (const dot of this.destDots) {
+            dot.visible = false;
+            dot.userData.zone = null;
+        }
         this.destMarker.visible = false;
         const state = this.state;
         if (!state || state.winner || state.turn !== this.humanSide || !state.dice || this.selected === null) return;
@@ -488,14 +495,18 @@ export class TablesGame {
         const subs = legalSubMoves(state).filter((s) => s.from === this.selected);
         subs.forEach((sub, i) => {
             if (i >= this.destDots.length) return;
+            const dot = this.destDots[i];
             let pos;
+            let dotY = 0.55;
             if (sub.to === "off") {
                 pos = { x: 6.55, z: this.humanSide === 1 ? 1.15 : -1.15 };
+                dotY = 0.45 + state.off[this.humanSide - 1] * 0.185;
+                dot.userData.zone = { type: "off", player: this.humanSide };
             } else {
                 pos = stackPos(sub.to, Math.abs(state.points[sub.to]));
+                dot.userData.zone = { type: "point", index: sub.to };
             }
-            const dot = this.destDots[i];
-            dot.position.set(pos.x, 0.55, pos.z);
+            dot.position.set(pos.x, dotY, pos.z);
             dot.visible = true;
         });
     }
@@ -650,6 +661,13 @@ export class TablesGame {
         const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
         const ny = -((event.clientY - rect.top) / rect.height) * 2 + 1;
         this.raycaster.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
+        const visibleDots = this.destDots.filter((d) => d.visible && d.userData.zone);
+        if (visibleDots.length > 0) {
+            const dotHits = this.raycaster.intersectObjects(visibleDots, false);
+            if (dotHits.length > 0) return dotHits[0].object.userData.zone;
+        }
+        const trayHits = this.raycaster.intersectObjects(this.trayMeshes, false);
+        if (trayHits.length > 0) return { type: "off", player: this.humanSide };
         const stoneMeshes = [];
         for (const player of [1, COM]) {
             for (const stone of this.stonePools[player]) {
@@ -663,7 +681,7 @@ export class TablesGame {
         const planeHits = this.raycaster.intersectObject(this.boardTop, false);
         if (planeHits.length === 0) return null;
         const point = planeHits[0].point;
-        if (point.x > 6.1) return { type: "off", player: this.humanSide };
+        if (point.x > 6.0) return { type: "off", player: this.humanSide };
         if (Math.abs(point.z) < 0.8) return { type: "bar", player: this.humanSide };
         const col = clamp(Math.round(point.x + 5.5), 0, 11);
         const index = point.z >= 0 ? col : 23 - col;
