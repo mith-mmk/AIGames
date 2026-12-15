@@ -39,6 +39,16 @@ test("setup has the full historical array per side", () => {
     });
     assert.deepEqual(byShape(white), { round: 8, triangle: 8, square: 7, pyramid: 1 });
     assert.deepEqual(byShape(black), { round: 8, triangle: 8, square: 7, pyramid: 1 });
+    const coords = new Set(state.pieces.map((p) => p.x + "," + p.y));
+    assert.equal(coords.size, 48);
+    const values = (pieces, shape) =>
+        pieces.filter((p) => p.shape === shape).map((p) => p.value).sort((a, b) => a - b);
+    assert.deepEqual(values(white, "round"), [2, 4, 4, 6, 8, 16, 36, 64]);
+    assert.deepEqual(values(white, "triangle"), [6, 9, 20, 25, 42, 49, 72, 81]);
+    assert.deepEqual(values(white, "square"), [15, 25, 45, 81, 153, 169, 289]);
+    assert.deepEqual(values(black, "round"), [3, 5, 7, 9, 9, 25, 49, 81]);
+    assert.deepEqual(values(black, "triangle"), [12, 16, 30, 36, 56, 64, 90, 100]);
+    assert.deepEqual(values(black, "square"), [28, 49, 66, 120, 121, 225, 361]);
     const whitePyramid = white.find((p) => p.shape === "pyramid");
     const blackPyramid = black.find((p) => p.shape === "pyramid");
     assert.equal(whitePyramid.value, 91);
@@ -46,6 +56,8 @@ test("setup has the full historical array per side", () => {
     assert.equal(whitePyramid.parts.reduce((s, p) => s + p.value, 0), 91);
     assert.equal(whitePyramid.x, 1);
     assert.equal(whitePyramid.y, 1);
+    assert.equal(blackPyramid.x, 7);
+    assert.equal(blackPyramid.y, 14);
     const corner289 = white.find((p) => p.x === 0 && p.y === 0);
     assert.equal(corner289.value, 289);
     const corner361 = black.find((p) => p.x === 7 && p.y === 15);

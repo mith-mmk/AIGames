@@ -67,38 +67,28 @@ export function createGame(input) {
         });
         nextId += 1;
     };
-    // Full historical array transcribed from the treatise diagram:
+    // Full historical array (Boethian Even vs Odd armies):
     // 24 units per side (29 physical pieces including pyramid stacks).
-    // White placement below; Black mirrors it 180 degrees with its own
-    // value series paired by ascending rank within each shape.
     const WHITE_PLACEMENT = [
         ["square", 289, 0, 0], ["square", 169, 1, 0], ["square", 81, 6, 0], ["square", 25, 7, 0],
-        ["square", 153, 0, 1], ["square", 45, 6, 1], ["square", 15, 7, 1],
-        ["triangle", 49, 2, 1], ["triangle", 42, 3, 1], ["triangle", 30, 4, 1], ["triangle", 25, 5, 1],
-        ["triangle", 81, 0, 2], ["triangle", 72, 1, 2],
-        ["round", 64, 2, 2], ["round", 36, 3, 2], ["round", 16, 4, 2], ["round", 4, 5, 2],
-        ["triangle", 6, 6, 2], ["triangle", 3, 7, 2],
+        ["square", 153, 0, 1], ["triangle", 49, 2, 1], ["triangle", 42, 3, 1], ["triangle", 25, 4, 1], ["triangle", 20, 5, 1], ["square", 45, 6, 1], ["square", 15, 7, 1],
+        ["triangle", 81, 0, 2], ["triangle", 72, 1, 2], ["round", 64, 2, 2], ["round", 36, 3, 2], ["round", 16, 4, 2], ["round", 4, 5, 2], ["triangle", 9, 6, 2], ["triangle", 6, 7, 2],
         ["round", 8, 2, 3], ["round", 6, 3, 3], ["round", 4, 4, 3], ["round", 2, 5, 3]
     ];
-    const BLACK_SERIES = {
-        square: [28, 49, 66, 120, 121, 225, 361],
-        triangle: [36, 50, 56, 64, 80, 90, 100, 110],
-        round: [3, 5, 7, 9, 9, 25, 49, 81]
-    };
+    const BLACK_PLACEMENT = [
+        ["square", 49, 0, 15], ["square", 121, 1, 15], ["square", 225, 6, 15], ["square", 361, 7, 15],
+        ["square", 28, 0, 14], ["square", 66, 1, 14], ["triangle", 30, 2, 14], ["triangle", 36, 3, 14], ["triangle", 56, 4, 14], ["triangle", 64, 5, 14], ["square", 120, 6, 14],
+        ["triangle", 12, 0, 13], ["triangle", 16, 1, 13], ["round", 9, 2, 13], ["round", 25, 3, 13], ["round", 49, 4, 13], ["round", 81, 5, 13], ["triangle", 90, 6, 13], ["triangle", 100, 7, 13],
+        ["round", 3, 2, 12], ["round", 5, 3, 12], ["round", 7, 4, 12], ["round", 9, 5, 12]
+    ];
     for (const [shape, value, x, y] of WHITE_PLACEMENT) {
         add(shape, value, 1, x, y);
     }
     add("pyramid", pyramidValue(WHITE_PYRAMID_PARTS), 1, 1, 1, WHITE_PYRAMID_PARTS.map((p) => ({ ...p })));
-    for (const shape of ["square", "triangle", "round"]) {
-        const mine = WHITE_PLACEMENT.filter(([s]) => s === shape).sort((a, b) => a[1] - b[1]);
-        const theirs = [...BLACK_SERIES[shape]].sort((a, b) => a - b);
-        mine.forEach((entry, i) => {
-            const x = entry[2];
-            const y = entry[3];
-            add(shape, theirs[i], 2, 7 - x, 15 - y);
-        });
+    for (const [shape, value, x, y] of BLACK_PLACEMENT) {
+        add(shape, value, 2, x, y);
     }
-    add("pyramid", pyramidValue(BLACK_PYRAMID_PARTS), 2, 6, 14, BLACK_PYRAMID_PARTS.map((p) => ({ ...p })));
+    add("pyramid", pyramidValue(BLACK_PYRAMID_PARTS), 2, 7, 14, BLACK_PYRAMID_PARTS.map((p) => ({ ...p })));
     const initial = {
         variant,
         pieces,
