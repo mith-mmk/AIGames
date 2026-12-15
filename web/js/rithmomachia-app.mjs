@@ -238,8 +238,15 @@ export class RithmomachiaGame {
         canvas.height = 128;
         const ctx = canvas.getContext("2d");
         ctx.clearRect(0, 0, 128, 128);
+        ctx.beginPath();
+        ctx.arc(64, 64, 60, 0, Math.PI * 2);
+        ctx.fillStyle = "#ecdcb2";
+        ctx.fill();
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = "#7a4a21";
+        ctx.stroke();
         ctx.fillStyle = "#3a2314";
-        ctx.font = "700 " + (value >= 100 ? 40 : 52) + "px Georgia, 'Times New Roman', serif";
+        ctx.font = "700 " + (value >= 100 ? 38 : 54) + "px Georgia, 'Times New Roman', serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(String(value), 64, 68);
@@ -266,7 +273,6 @@ export class RithmomachiaGame {
             tri.closePath();
             geometry = new THREE.ExtrudeGeometry(tri, { depth: 0.18, bevelEnabled: false });
             geometry.rotateX(-Math.PI / 2);
-            geometry.translate(0, 0.10, 0);
         }
         this.geoCache.set(key, geometry);
         return geometry;
@@ -315,12 +321,16 @@ export class RithmomachiaGame {
                 group.add(base);
                 topY = 0.22;
             }
+            const labelSize = piece.shape === "triangle" ? 0.52 : 0.62;
+            const labelY = piece.shape === "pyramid" ? topY + 0.03
+                : piece.shape === "triangle" ? 0.31
+                : piece.shape === "square" ? 0.23 : 0.21;
             const label = new THREE.Mesh(
-                new THREE.PlaneGeometry(0.62, 0.62),
+                new THREE.PlaneGeometry(labelSize, labelSize),
                 new THREE.MeshBasicMaterial({ map: this.labelTexture(piece.value), transparent: true })
             );
             label.rotation.x = -Math.PI / 2;
-            label.position.y = topY + 0.03;
+            label.position.y = labelY;
             label.userData.pieceId = piece.id;
             group.add(label);
             const { x, z } = cellWorld(piece.x, piece.y);
