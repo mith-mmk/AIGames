@@ -17,8 +17,8 @@ export const BOARD_W = 8;
 export const BOARD_H = 16;
 
 const CONFIG_PRESETS = {
-    standard: { deCorporeTarget: 6, glory: true, beginner: false },
-    beginner: { deCorporeTarget: 6, glory: false, beginner: true }
+    standard: { deCorporeTarget: 6, deBonisTarget: 61, glory: true, beginner: false },
+    beginner: { deCorporeTarget: 6, deBonisTarget: null, glory: false, beginner: true }
 };
 
 function normalizeConfig(input) {
@@ -30,6 +30,7 @@ function normalizeConfig(input) {
     const config = input || {};
     return Object.freeze({
         deCorporeTarget: config.deCorporeTarget === undefined ? 6 : config.deCorporeTarget,
+        deBonisTarget: config.deBonisTarget === undefined ? 61 : config.deBonisTarget,
         glory: config.glory !== false,
         beginner: config.beginner === true
     });
@@ -422,11 +423,13 @@ export function applyAction(state, action, options) {
     } else {
         throw new RangeError("Unknown Rithmomachia action: " + action.kind);
     }
-    resolveSieges(next, mover);
+    if (!state.variant.beginner) resolveSieges(next, mover);
     const foeCount = next.pieces.filter((p) => p.owner !== mover).length;
     if (!next.winner) {
         const target = next.variant.deCorporeTarget;
+        const bonis = next.variant.deBonisTarget;
         if (target != null && next.captures[mover - 1] >= target) next.winner = mover;
+        else if (bonis != null && next.capturedValue[mover - 1] >= bonis) next.winner = mover;
         else if (foeCount === 0) next.winner = mover;
         else if (next.variant.glory && checkGloryWin(next, mover)) next.winner = mover;
     }
@@ -462,6 +465,21 @@ function evaluateFor(state, rootPlayer) {
     return score;
 }
 
+function orderActions(state, actions, mover) {
+    const captures = [];
+    const quiet = [];
+    for (const a of actions) {
+        if (a.kind === "capture") captures.push(a);
+        else quiet.push(a);
+    }
+    quiet.sort((a, b) => {
+        const dyA = mover === 1 ? a.to.y : 15 - a.to.y;
+        const dyB = mover === 1 ? b.to.y : 15 - b.to.y;
+        return dyB - dyA;
+    });
+    return { captures, quiet };
+}
+
 function search(state, rootPlayer, depth, alpha, beta) {
     if (state.winner) {
         if (state.winner === -1) return 0;
@@ -470,10 +488,8 @@ function search(state, rootPlayer, depth, alpha, beta) {
     if (depth <= 0) return evaluateFor(state, rootPlayer);
     const actions = legalActions(state);
     if (actions.length === 0) return state.turn === rootPlayer ? -(MATE + depth) : MATE + depth;
-    const ordered = [...actions].sort((a, b) => {
-        const rank = (x) => (x.kind === "capture" ? 0 : 1);
-        return rank(a) - rank(b);
-    });
+    const { captures, quiet } = orderActions(state, actions, state.turn);
+    const ordered = [...captures, ...quiet.slice(0, 20)];
     const maximizing = state.turn === rootPlayer;
     let best = maximizing ? -Infinity : Infinity;
     for (const action of ordered) {
@@ -494,11 +510,14 @@ export function chooseAiMove(state, difficultyId, rng) {
     const level = difficultyById(difficultyId);
     const actions = legalActions(state);
     if (actions.length === 0) return null;
-    const scored = actions.map((action) => {
+    const depth = Math.min(level.depth, 2);
+    const { captures, quiet } = orderActions(state, actions, state.turn);
+    const candidates = depth >= 2 ? [...captures, ...quiet.slice(0, 32)] : actions;
+    const scored = candidates.map((action) => {
         const child = applyAction(state, action, { skipTerminalCheck: true });
-        const score = level.depth <= 0
+        const score = depth <= 0
             ? evaluateFor(child, state.turn)
-            : search(child, state.turn, Math.min(level.depth, 3) - 1, -Infinity, Infinity);
+            : search(child, state.turn, depth - 1, -Infinity, Infinity);
         return { move: action, score };
     });
     return chooseScoredMove(scored, level, rng);

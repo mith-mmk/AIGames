@@ -23,17 +23,16 @@ test("board has 17 points with a fully connected centre", () => {
 test("initial setups differ by variant", () => {
     const standard = createGame("standard");
     assert.equal(standard.board[4], 2);
-    assert.equal(countGeese(standard.board), 13);
-    // Traditional setup: geese massed on the far side, southern spine empty.
+    assert.equal(countGeese(standard.board), 11);
     assert.equal(standard.board[7], 0);
     assert.equal(standard.board[11], 0);
     assert.equal(standard.board[12], 0);
     assert.equal(standard.board[9], 1);
     assert.equal(standard.board[16], 1);
     const sparse = createGame("sparse");
-    assert.equal(countGeese(sparse.board), 15);
+    assert.equal(countGeese(sparse.board), 9);
     assert.equal(sparse.board[7], 0);
-    assert.equal(sparse.board[11], 1);
+    assert.equal(sparse.board[14], 0);
 });
 
 test("geese move first and only step to empty neighbours", () => {
@@ -89,17 +88,17 @@ test("the fox always has a reply to any opening goose move", () => {
     }
 });
 
-test("fox wins by reducing geese below eight", () => {
+test("fox wins by reducing geese below six in standard", () => {
     const state = createGame("standard");
     state.board.fill(0);
     state.fox = 4;
     state.board[4] = 2;
-    for (const idx of [2, 3, 9, 10, 12, 14, 15, 16]) state.board[idx] = 1; // 8 geese, isolated capture
+    for (const idx of [2, 3, 9, 10, 12, 16]) state.board[idx] = 1; // 6 geese, isolated capture
     state.turn = "fox";
     const jump = legalMoves(state).find((m) => m.captures && m.captures.includes(3));
     assert.ok(jump, "expected a capture jump");
     const next = applyMove(state, jump);
-    assert.equal(countGeese(next.board), 7);
+    assert.equal(countGeese(next.board), 5);
     assert.equal(next.winner, "fox");
 });
 

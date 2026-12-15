@@ -6,12 +6,12 @@
 import { difficultyById, chooseScoredMove } from "./medieval-util.mjs";
 
 export const FOX_VARIANTS = Object.freeze([
-    Object.freeze({ id: "standard", label: "標準（13羽）", geese: 13 }),
-    Object.freeze({ id: "sparse", label: "均衡（15羽）", geese: 15 })
+    Object.freeze({ id: "standard", label: "標準（11羽）", geese: 11, winBelow: 6, emptySpots: Object.freeze([6, 7, 8, 11, 12]) }),
+    Object.freeze({ id: "sparse", label: "少羽（9羽）", geese: 9, winBelow: 5, emptySpots: Object.freeze([6, 7, 8, 11, 12, 14, 16]) })
 ]);
 
 const MATE = 100000;
-const WIN_GEESE_MIN = 8; // fox wins once geese drop below this
+const QUIET_LIMIT = 50;
 
 // Centre block (indices 0..8), then arm points:
 // 9,10 north | 11,12 south | 13,14 west | 15,16 east. Centre is index 4.
@@ -64,21 +64,35 @@ export function createGame(variantId) {
     const board = new Array(17).fill(0);
     const foxIndex = 4;
     board[foxIndex] = 2;
-    // Traditional setup: geese massed on the far side of the board, leaving
-    // the southern spine (and in the 15-goose variant only its first point)
-    // empty for the fox to slip into. Index 7 is the centreblock south
-    // middle; 11 and 12 continue the southern arm.
-    const emptySpots = variant.geese === 15 ? [7] : [7, 11, 12];
+    const emptySpots = variant.emptySpots;
     for (let i = 0; i < 17; i += 1) {
         if (i !== foxIndex && !emptySpots.includes(i)) board[i] = 1;
     }
-    return {
+    const initial = {
         variant,
         board,
         fox: foxIndex,
         turn: "geese",
-        winner: 0
+        winner: 0,
+        history: [],
+        quietPlies: 0
     };
+    initial.history = [signatureOf(initial)];
+    return initial;
+}
+
+function signatureOf(state) {
+    return state.turn + "|" + state.fox + "|" + state.board.join("");
+}
+
+function checkRepetitionDraw(state) {
+    if ((state.quietPlies || 0) >= QUIET_LIMIT) return true;
+    const sig = signatureOf(state);
+    let count = 0;
+    for (const entry of state.history || []) {
+        if (entry === sig) count += 1;
+    }
+    return count >= 3;
 }
 
 export function countGeese(board) {
@@ -137,19 +151,25 @@ function cloneState(state) {
         board: [...state.board],
         fox: state.fox,
         turn: state.turn,
-        winner: state.winner
+        winner: state.winner,
+        history: state.history ? [...state.history] : [],
+        quietPlies: state.quietPlies || 0
     };
 }
 
 export function applyMove(state, move) {
+    if (state.winner) return state;
     const next = cloneState(state);
+    let capturedCount = 0;
     if (state.turn === "fox") {
         next.board[move.from] = 0;
         next.fox = move.to;
         next.board[move.to] = 2;
-        for (const captured of move.captures || []) next.board[captured] = 0;
+        const caps = move.captures || [];
+        capturedCount = caps.length;
+        for (const captured of caps) next.board[captured] = 0;
         next.turn = "geese";
-        if (countGeese(next.board) < WIN_GEESE_MIN) {
+        if (countGeese(next.board) < next.variant.winBelow) {
             next.winner = "fox";
             return next;
         }
@@ -159,14 +179,21 @@ export function applyMove(state, move) {
         next.board[move.to] = 1;
         next.turn = "fox";
     }
+    next.quietPlies = capturedCount > 0 ? 0 : (next.quietPlies + 1);
+    next.history.push(signatureOf(next));
     if (legalMoves(next).length === 0) {
         next.winner = next.turn === "fox" ? "geese" : "fox";
+    } else if (checkRepetitionDraw(next)) {
+        next.winner = -1;
     }
     return next;
 }
 
 function evaluateFor(state, perspective) {
-    if (state.winner) return state.winner === perspective ? MATE : -MATE;
+    if (state.winner) {
+        if (state.winner === -1) return 0;
+        return state.winner === perspective ? MATE : -MATE;
+    }
     const geese = countGeese(state.board);
     const foxMobility = foxMovesFrom(state.board, state.fox).length;
     const gooseMobility = gooseMoves(state.board).length;
@@ -181,7 +208,10 @@ function evaluateFor(state, perspective) {
 }
 
 function search(state, rootSide, depth, alpha, beta) {
-    if (state.winner) return state.winner === rootSide ? MATE + depth : -(MATE + depth);
+    if (state.winner) {
+        if (state.winner === -1) return 0;
+        return state.winner === rootSide ? MATE + depth : -(MATE + depth);
+    }
     if (depth <= 0) return evaluateFor(state, rootSide);
     const moves = legalMoves(state);
     if (moves.length === 0) {

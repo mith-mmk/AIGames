@@ -257,6 +257,31 @@ test("beginner variant has no ambuscade and pyramid capture wins", () => {
     assert.ok(capture);
     const next = applyAction(state2, capture);
     assert.equal(next.winner, 1);
+
+    // Beginner variant disables siege conversions.
+    const noSiege = bareState("beginner");
+    addPiece(noSiege, "round", 16, 2, 4, 4);
+    addPiece(noSiege, "round", 2, 1, 3, 4);
+    addPiece(noSiege, "round", 4, 1, 5, 4);
+    addPiece(noSiege, "round", 6, 1, 4, 3);
+    const last = addPiece(noSiege, "round", 8, 1, 3, 6);
+    noSiege.turn = 1;
+    const siegeStep = legalActions(noSiege).find((a) => a.kind === "move" && a.pieceId === last.id && a.to.x === 4 && a.to.y === 5);
+    assert.ok(siegeStep);
+    const afterSiegeAttempt = applyAction(noSiege, siegeStep);
+    assert.equal(afterSiegeAttempt.captures[0], 0);
+});
+
+test("de bonis win at 61 captured value", () => {
+    const state = bareState();
+    state.capturedValue = [55, 0];
+    addPiece(state, "round", 6, 1, 3, 7);
+    addPiece(state, "triangle", 6, 2, 4, 8);
+    state.turn = 1;
+    const capture = legalActions(state).find((a) => a.kind === "capture");
+    assert.ok(capture);
+    const next = applyAction(state, capture);
+    assert.equal(next.winner, 1);
 });
 
 test("hell AI takes the meeting capture", () => {

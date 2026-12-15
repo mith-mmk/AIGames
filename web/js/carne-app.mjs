@@ -13,7 +13,7 @@ import {
     nextHand
 } from "./carne-core.mjs";
 
-const SEAT_LABELS = ["あなた（南）", "西", "北", "東"];
+const SEAT_LABELS = ["南", "西", "北", "東"];
 const TRICK_SLOTS = [
     { x: 0, z: 1.35, rotY: 0 },
     { x: -1.45, z: 0, rotY: Math.PI / 2 },
@@ -72,7 +72,9 @@ export class CarneGame {
         this.THREE = THREE;
         this.state = createGame(this.variantId, this.rng);
         this.buildScene();
-        this.syncAll("新しい対局です。あなたの番です。");
+        this.syncAll(this.state.turn === this.humanSeat
+            ? "新しい対局です。あなたの番です。"
+            : "新しい対局です。" + SEAT_LABELS[this.state.turn] + "の番です。");
         this.startLoop();
         if (this.state.turn !== this.humanSeat) void this.runCom(this.token);
     }

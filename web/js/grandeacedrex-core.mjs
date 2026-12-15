@@ -14,7 +14,7 @@ export const GRANDE_VARIANTS = Object.freeze([
 
 const SIZE = 12;
 const MATE = 1000000;
-const BACK_RANK = ["rook", "anqa", "unicorn", "lion", "giraffe", "cockatrice", "king", "cockatrice", "giraffe", "lion", "unicorn", "anqa"];
+const BACK_RANK = ["rook", "anqa", "unicorn", "lion", "giraffe", "cockatrice", "king", "cockatrice", "giraffe", "lion", "unicorn", "rook"];
 const DICE_TYPES = ["pawn", "giraffe", "cockatrice", "lion", "rook", "unicorn", "anqa", "king"];
 const VALUES = {
     pawn: 100, giraffe: 300, cockatrice: 320, lion: 360,
@@ -142,13 +142,20 @@ const GIRAFFE = [[3, 2], [3, -2], [-3, 2], [-3, -2], [2, 3], [2, -3], [-2, 3], [
 
 function bentMoves(board, x, y, player, firstDirs, secondDirs, firstIsLeap, moves) {
     const from = indexOf(x, y);
+    const seen = new Set();
+    const push = (to) => {
+        if (!seen.has(to)) {
+            seen.add(to);
+            moves.push({ from, to });
+        }
+    };
     for (const [dx, dy] of firstDirs) {
         const mx = x + dx;
         const my = y + dy;
         if (!inBoard(mx, my)) continue;
         const mid = board[indexOf(mx, my)];
         if (mid && mid.player === player) continue;
-        moves.push({ from, to: indexOf(mx, my) });
+        push(indexOf(mx, my));
         if (mid) continue; // capture ends the bent move
         void firstIsLeap;
         for (const [sx, sy] of secondDirs) {
@@ -157,9 +164,9 @@ function bentMoves(board, x, y, player, firstDirs, secondDirs, firstIsLeap, move
             while (inBoard(nx, ny)) {
                 const target = board[indexOf(nx, ny)];
                 if (!target) {
-                    moves.push({ from, to: indexOf(nx, ny) });
+                    push(indexOf(nx, ny));
                 } else {
-                    if (target.player !== player) moves.push({ from, to: indexOf(nx, ny) });
+                    if (target.player !== player) push(indexOf(nx, ny));
                     break;
                 }
                 nx += sx;
@@ -290,7 +297,8 @@ export function rollDiceType(state, rng) {
     return next;
 }
 
-export function applyMove(state, move) {
+export function applyMove(state, move, options) {
+    if (state.winner) return state;
     const next = cloneState(state);
     const mover = next.turn;
     const movedPiece = state.board[move.from];
@@ -305,6 +313,7 @@ export function applyMove(state, move) {
         next.winner = mover;
         return next;
     }
+    if (options?.skipTerminalCheck) return next;
     const foeMoves = legalMoves(next);
     if (foeMoves.length === 0) {
         next.winner = mover; // checkmate or stalemate: the mover wins
@@ -331,10 +340,17 @@ function evaluateFor(state, rootPlayer) {
     if (state.winner === -1) return 0;
     if (state.winner) return state.winner === rootPlayer ? MATE : -MATE;
     let score = 0;
-    for (const piece of state.board) {
+    for (let i = 0; i < state.board.length; i += 1) {
+        const piece = state.board[i];
         if (!piece) continue;
         const value = VALUES[piece.type] || 0;
-        score += (piece.player === rootPlayer ? value : -value);
+        const sign = piece.player === rootPlayer ? 1 : -1;
+        score += sign * value;
+        if (piece.type === "pawn") {
+            const y = Math.floor(i / SIZE);
+            const adv = piece.player === 1 ? y : (SIZE - 1 - y);
+            score += sign * adv * 2;
+        }
     }
     return score;
 }
@@ -356,10 +372,13 @@ function search(state, rootPlayer, depth, alpha, beta) {
         return state.turn === rootPlayer ? -(MATE + depth) : MATE + depth;
     }
     moves = orderMoves(state, moves);
+    const captures = moves.filter((m) => !!state.board[m.to]);
+    const quiet = moves.filter((m) => !state.board[m.to]).slice(0, 20);
+    const candidates = [...captures, ...quiet];
     const maximizing = state.turn === rootPlayer;
     let best = maximizing ? -Infinity : Infinity;
-    for (const move of moves) {
-        const value = search(applyMove(state, move), rootPlayer, depth - 1, alpha, beta);
+    for (const move of candidates) {
+        const value = search(applyMove(state, move, { skipTerminalCheck: true }), rootPlayer, depth - 1, alpha, beta);
         if (maximizing) {
             if (value > best) best = value;
             if (best > alpha) alpha = best;
@@ -378,7 +397,7 @@ export function chooseAiMove(state, difficultyId, rng) {
     if (moves.length === 0) return null;
     const depth = Math.min(level.depth, 2);
     const scored = moves.map((move) => {
-        const child = applyMove(state, move);
+        const child = applyMove(state, move, { skipTerminalCheck: true });
         const score = depth <= 0
             ? evaluateFor(child, state.turn)
             : search(child, state.turn, depth - 1, -Infinity, Infinity);

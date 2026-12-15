@@ -794,7 +794,7 @@ export class RithmomachiaGame {
         if (action.kind === "capture") {
             message = METHOD_LABELS[action.method] + "で獲りました！獲った駒はあなたの駒になります。";
         }
-        if (this.state.lastAction && this.state.lastAction.kind === "siege") {
+        if (this.state.lastAction && this.state.lastAction.kind === "capture" && this.state.lastAction.method === "siege") {
             message = (message ? message + " " : "") + "包囲（囲み）でも1個獲りました。";
         }
         this.syncHUD(message);

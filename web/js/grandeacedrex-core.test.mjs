@@ -34,7 +34,7 @@ test("setup has twelve historical pieces and forty pawns per side", () => {
     assert.equal(state.board[indexOf(6, 0)].type, "king");
     assert.equal(state.board[indexOf(0, 0)].type, "rook");
     assert.equal(state.board[indexOf(1, 0)].type, "anqa");
-    assert.equal(state.board[indexOf(11, 11)].type, "anqa");
+    assert.equal(state.board[indexOf(11, 11)].type, "rook");
 });
 
 test("anqa bent move: ferz step then orthogonal slide", () => {

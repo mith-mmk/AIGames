@@ -565,7 +565,10 @@ export class FoxGeeseGame {
             return;
         }
         if (this.selected !== null && state.board[index] === 0) {
-            const move = legalMoves(state).find((m) => m.from === this.selected && m.to === index);
+            const matching = legalMoves(state)
+                .filter((m) => m.from === this.selected && m.to === index)
+                .sort((a, b) => (b.captures?.length || 0) - (a.captures?.length || 0));
+            const move = matching[0];
             if (move) {
                 this.commitMove(move);
                 return;
@@ -594,7 +597,10 @@ export class FoxGeeseGame {
 
     finishGame() {
         this.syncHighlights();
-        if (this.state.winner === this.humanSide) {
+        if (this.state.winner === -1) {
+            this.playTone(392, 0.16, 0.1);
+            this.syncHUD("引き分けです（千日手または手数制限）。");
+        } else if (this.state.winner === this.humanSide) {
             this.playTone(659, 0.12, 0.12);
             this.playTone(880, 0.2, 0.12);
             this.syncHUD("勝利！もう一局どうぞ。");

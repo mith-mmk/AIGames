@@ -1,13 +1,13 @@
 // Nine Men's Morris core (DOM-independent).
 // Variants: standard 9 (24 points, flying at 3 pieces), no-fly 9,
-// and 6 Men's Morris (16 points, 6 pieces, flying at 3).
+// and 6 Men's Morris (16 points, 6 pieces, no flying).
 
 import { difficultyById, chooseScoredMove } from "./medieval-util.mjs";
 
 export const MORRIS_VARIANTS = Object.freeze([
     Object.freeze({ id: "standard", label: "九目並び（標準）", squares: 3, pieces: 9, flying: true }),
     Object.freeze({ id: "nofly", label: "九目並び（飛びなし）", squares: 3, pieces: 9, flying: false }),
-    Object.freeze({ id: "morris6", label: "六目並び（小盤）", squares: 2, pieces: 6, flying: true })
+    Object.freeze({ id: "morris6", label: "六目並び（小盤）", squares: 2, pieces: 6, flying: false })
 ]);
 
 const MATE = 100000;
