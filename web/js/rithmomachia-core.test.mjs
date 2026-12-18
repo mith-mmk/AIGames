@@ -322,6 +322,27 @@ test("threefold repetition ends in a draw", () => {
     assert.equal(state.winner, -1);
 });
 
+test("lastEvents records both ambuscade and siege triggered by a move", () => {
+    const state = bareState();
+    addPiece(state, "round", 4, 1, 1, 1); // helper for ambuscade on (2,2)
+    const mover = addPiece(state, "round", 6, 1, 4, 2); // moves to (3,3)
+    const ambVictim = addPiece(state, "round", 10, 2, 2, 2); // 4+6=10, reached by (1,1) and (3,3)
+    const siegeVictim = addPiece(state, "round", 99, 2, 3, 4);
+    addPiece(state, "round", 2, 1, 2, 4);
+    addPiece(state, "round", 8, 1, 3, 5);
+    addPiece(state, "round", 12, 1, 4, 4);
+    state.turn = 1;
+    const step = legalActions(state).find((a) => a.kind === "move" && a.pieceId === mover.id && a.to.x === 3 && a.to.y === 3);
+    assert.ok(step);
+    const next = applyAction(state, step);
+    assert.equal(pieceById(next, ambVictim.id).owner, 1);
+    assert.equal(pieceById(next, siegeVictim.id).owner, 1);
+    assert.deepEqual(next.lastEvents, [
+        { method: "ambuscade", targetId: ambVictim.id, value: 10 },
+        { method: "siege", targetId: siegeVictim.id, value: 99 }
+    ]);
+});
+
 test("unknown variant is rejected", () => {
     assert.throws(() => createGame("numerology"), RangeError);
 });

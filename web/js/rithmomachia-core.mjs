@@ -97,6 +97,7 @@ export function createGame(input) {
         capturedValue: [0, 0],
         winner: 0,
         lastAction: null,
+        lastEvents: [],
         history: [],
         quietPlies: 0
     };
@@ -133,6 +134,7 @@ function cloneState(state) {
         capturedValue: [...state.capturedValue],
         winner: state.winner,
         lastAction: state.lastAction,
+        lastEvents: state.lastEvents ? state.lastEvents.map((e) => ({ ...e })) : [],
         history: state.history ? [...state.history] : [],
         quietPlies: state.quietPlies || 0
     };
@@ -321,6 +323,7 @@ function convertPiece(state, victim, mover, method) {
     state.captures[mover - 1] += 1;
     state.capturedValue[mover - 1] += victim.value;
     state.lastAction = { kind: "capture", method, targetId: victim.id };
+    state.lastEvents.push({ method, targetId: victim.id, value: victim.value });
     if (state.variant.beginner && victim.shape === "pyramid") {
         state.winner = mover;
     }
@@ -341,9 +344,9 @@ function ambuscadeMatches(movedValue, partnerValue, victimValue) {
 function resolveAmbuscades(state, mover, movedPiece) {
     if (state.variant.beginner) return;
     const victims = [];
+    const movedReach = reachableSquares(state, movedPiece);
     for (const victim of state.pieces) {
         if (victim.owner === mover) continue;
-        const movedReach = reachableSquares(state, movedPiece);
         if (!movedReach.some((sq) => sq.x === victim.x && sq.y === victim.y)) continue;
         for (const partner of state.pieces) {
             if (partner.owner !== mover || partner.id === movedPiece.id) continue;
@@ -388,6 +391,7 @@ function resolveSieges(state, mover) {
 export function applyAction(state, action, options) {
     if (state.winner) return state;
     const next = cloneState(state);
+    next.lastEvents = [];
     const mover = next.turn;
     const capsBefore = next.captures[0] + next.captures[1];
     const actor = pieceById(next, action.pieceId);
@@ -407,6 +411,7 @@ export function applyAction(state, action, options) {
             kind: "capture", pieceId: action.pieceId, partnerId: action.partnerId || null,
             targetId: action.targetId, method: action.method
         };
+        next.lastEvents.push({ method: action.method, targetId: victim.id, value: victim.value });
         if (state.variant.beginner && victim.shape === "pyramid") {
             next.winner = mover;
         }

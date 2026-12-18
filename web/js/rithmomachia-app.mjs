@@ -14,14 +14,23 @@ import {
     pieceById
 } from "./rithmomachia-core.mjs";
 
-const HUMAN = 1;
+const WHITE = 1;
 const CELL = 0.92;
 const METHOD_LABELS = {
     meeting: "出会い（同数）",
     assault: "襲撃（倍数）",
-    ambuscade: "待ち伏せ（合計）",
+    ambuscade: "待ち伏せ",
     siege: "包囲"
 };
+
+function formatCaptureEvents(events, isHuman) {
+    if (!events || events.length === 0) return null;
+    const parts = events.map((ev) => (METHOD_LABELS[ev.method] || "捕獲") + "で駒" + ev.value);
+    if (isHuman) {
+        return parts.join("、") + "を獲りました！獲った駒はあなたの駒になります。";
+    }
+    return "相手が" + parts.join("、") + "を獲りました。あなたの番です。";
+}
 
 function pacer(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -60,12 +69,11 @@ export class RithmomachiaGame {
         this.layerLabelCache = new Map();
         this.geoCache = new Map();
         this.selectedA = null;
-        this.selectedB = null;
         this.destDots = [];
         this.captureRings = [];
         this.selectedRing = null;
         this.boardTop = null;
-        this.cam = { azimuth: 0, elevation: 0.9, distance: 20 };
+        this.cam = { azimuth: 0, baseAzimuth: 0, elevation: 0.9, distance: 20 };
         this.dragging = false;
         this.dragMoved = false;
         this.lastX = 0;
@@ -432,8 +440,10 @@ export class RithmomachiaGame {
         this.comToken += 1;
         this.variantId = variantId;
         this.selectedA = null;
-        this.selectedB = null;
         this.state = createGame(this.variantId);
+        this.cam.baseAzimuth = this.humanSide === 2 ? Math.PI : 0;
+        this.cam.azimuth = this.cam.baseAzimuth;
+        this.applyCamera();
         this.buildPieceMeshes();
         this.syncPieces();
         this.syncHighlights();
@@ -468,28 +478,14 @@ export class RithmomachiaGame {
             if (!group) continue;
             const { x, z } = cellWorld(piece.x, piece.y);
             group.position.set(x, 0.03, z);
-            group.userData.bodyMaterial.color.copy(piece.owner === HUMAN ? ivory : walnut);
+            group.userData.bodyMaterial.color.copy(piece.owner === WHITE ? ivory : walnut);
         }
     }
 
     currentRelevantActions() {
         const state = this.state;
-        if (!state || state.winner || state.turn !== this.humanSide) return [];
-        let actions = legalActions(state);
-        if (this.selectedA !== null && this.selectedB === null) {
-            actions = actions.filter((a) =>
-                (a.kind === "move" && a.pieceId === this.selectedA) ||
-                (a.kind === "capture" && a.pieceId === this.selectedA) ||
-                (a.kind === "capture" && a.method === "ambuscade" && (a.pieceId === this.selectedA || a.partnerId === this.selectedA)));
-            return actions;
-        }
-        if (this.selectedA !== null && this.selectedB !== null) {
-            return actions.filter((a) =>
-                a.kind === "capture" && a.method === "ambuscade" &&
-                ((a.pieceId === this.selectedA && a.partnerId === this.selectedB) ||
-                    (a.pieceId === this.selectedB && a.partnerId === this.selectedA)));
-        }
-        return [];
+        if (!state || state.winner || state.turn !== this.humanSide || this.selectedA === null) return [];
+        return legalActions(state).filter((a) => a.pieceId === this.selectedA);
     }
 
     syncHighlights() {
@@ -532,21 +528,6 @@ export class RithmomachiaGame {
                 ring.visible = true;
             }
         }
-        if (this.selectedB === null) {
-            for (const action of actions) {
-                if (action.kind !== "capture" || action.method !== "ambuscade") continue;
-                const partnerId = action.pieceId === this.selectedA ? action.partnerId : action.pieceId;
-                if (partnerId === null || partnerId === undefined) continue;
-                const partner = pieceById(state, partnerId);
-                if (!partner) continue;
-                if (ringIndex >= this.captureRings.length) break;
-                const pos = cellWorld(partner.x, partner.y);
-                const ring = this.captureRings[ringIndex];
-                ringIndex += 1;
-                ring.position.set(pos.x, 0.07, pos.z);
-                ring.visible = true;
-            }
-        }
     }
 
     syncHUD(message) {
@@ -555,12 +536,16 @@ export class RithmomachiaGame {
         if (!state) return;
         const mine = state.pieces.filter((p) => p.owner === this.humanSide).length;
         const theirs = state.pieces.filter((p) => p.owner !== this.humanSide).length;
-        const turnLabel = state.winner
-            ? (state.winner === this.humanSide ? "あなたの勝利です" : "相手の勝利です")
-            : (state.turn === this.humanSide ? "あなたの番です" : "相手の番です");
+        const myIdx = this.humanSide - 1;
+        const oppIdx = 2 - this.humanSide;
+        const turnLabel = state.winner === -1
+            ? "引き分け"
+            : state.winner
+                ? (state.winner === this.humanSide ? "あなたの勝利です" : "相手の勝利です")
+                : (state.turn === this.humanSide ? "あなたの番です" : "相手の番です");
         setText(ui.statusText,
             "駒数 あなた " + mine + " / 相手 " + theirs +
-            "｜捕獲 あなた " + state.captures[0] + "（値" + state.capturedValue[0] + "） / 相手 " + state.captures[1] + "（値" + state.capturedValue[1] + "）" +
+            "｜捕獲 あなた " + state.captures[myIdx] + "（値" + state.capturedValue[myIdx] + "） / 相手 " + state.captures[oppIdx] + "（値" + state.capturedValue[oppIdx] + "）" +
             "｜" + turnLabel);
         if (message) setText(ui.gameMessage, message);
     }
@@ -651,7 +636,7 @@ export class RithmomachiaGame {
         this.lastY = event.clientY;
         if (Math.abs(dx) + Math.abs(dy) > 2) this.dragMoved = true;
         if (!this.dragMoved) return;
-        this.cam.azimuth = clamp(this.cam.azimuth - dx * 0.004, -0.85, 0.85);
+        this.cam.azimuth = clamp(this.cam.azimuth - dx * 0.004, this.cam.baseAzimuth - 0.85, this.cam.baseAzimuth + 0.85);
         this.cam.elevation = clamp(this.cam.elevation + dy * 0.003, 0.42, 1.3);
         this.applyCamera();
     }
@@ -704,37 +689,7 @@ export class RithmomachiaGame {
         const actions = legalActions(state);
         const clickedPiece = pick.pieceId !== null ? pieceById(state, pick.pieceId) : null;
 
-        if (this.selectedB !== null) {
-            const ambuscade = actions.find((a) =>
-                a.kind === "capture" && a.method === "ambuscade" &&
-                a.targetId === pick.pieceId &&
-                ((a.pieceId === this.selectedA && a.partnerId === this.selectedB) ||
-                    (a.pieceId === this.selectedB && a.partnerId === this.selectedA)));
-            if (ambuscade) {
-                this.commitAction(ambuscade);
-                return;
-            }
-            this.selectedA = null;
-            this.selectedB = null;
-            this.syncHighlights();
-            if (clickedPiece && clickedPiece.owner === this.humanSide) this.selectPiece(clickedPiece.id);
-            return;
-        }
-
         if (clickedPiece && clickedPiece.owner === this.humanSide) {
-            if (this.selectedA !== null && clickedPiece.id !== this.selectedA) {
-                const partnerAction = actions.find((a) =>
-                    a.kind === "capture" && a.method === "ambuscade" &&
-                    ((a.pieceId === this.selectedA && a.partnerId === clickedPiece.id) ||
-                        (a.pieceId === clickedPiece.id && a.partnerId === this.selectedA)));
-                if (partnerAction) {
-                    this.selectedB = clickedPiece.id;
-                    this.syncHighlights();
-                    this.playTone(620, 0.06, 0.08);
-                    this.setMessage("獲る相手の駒（赤い輪）をクリックしてください。");
-                    return;
-                }
-            }
             this.selectPiece(clickedPiece.id);
             return;
         }
@@ -763,7 +718,6 @@ export class RithmomachiaGame {
 
     selectPiece(pieceId) {
         this.selectedA = pieceId;
-        this.selectedB = null;
         this.syncHighlights();
         this.playTone(540, 0.06, 0.08);
         const piece = pieceById(this.state, pieceId);
@@ -781,22 +735,16 @@ export class RithmomachiaGame {
         const before = this.state;
         this.state = applyAction(before, action);
         this.selectedA = null;
-        this.selectedB = null;
         this.syncPieces();
         this.syncHighlights();
-        if (action.kind === "capture") this.playTone(170, 0.18, 0.16);
+        const events = this.state.lastEvents || [];
+        if (events.length > 0) this.playTone(170, 0.18, 0.16);
         else this.playTone(420, 0.07, 0.1);
         if (this.state.winner) {
             this.finishGame();
             return;
         }
-        let message = null;
-        if (action.kind === "capture") {
-            message = METHOD_LABELS[action.method] + "で獲りました！獲った駒はあなたの駒になります。";
-        }
-        if (this.state.lastAction && this.state.lastAction.kind === "capture" && this.state.lastAction.method === "siege") {
-            message = (message ? message + " " : "") + "包囲（囲み）でも1個獲りました。";
-        }
+        const message = formatCaptureEvents(events, true) || "相手の番です。";
         this.syncHUD(message);
         if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
     }
@@ -824,19 +772,16 @@ export class RithmomachiaGame {
             if (!action) break;
             this.state = applyAction(this.state, action);
             this.selectedA = null;
-            this.selectedB = null;
             this.syncPieces();
             this.syncHighlights();
-            if (action.kind === "capture") this.playTone(160, 0.18, 0.14);
+            const events = this.state.lastEvents || [];
+            if (events.length > 0) this.playTone(160, 0.18, 0.14);
             else this.playTone(330, 0.07, 0.08);
             if (this.state.winner) {
                 this.finishGame();
                 return;
             }
-            let message = "あなたの番です。";
-            if (action.kind === "capture") {
-                message = "相手が" + (METHOD_LABELS[action.method] || "捕獲") + "で1個獲りました。";
-            }
+            const message = formatCaptureEvents(events, false) || "あなたの番です。";
             this.syncHUD(message);
             await pacer(300);
         }
