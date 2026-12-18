@@ -25,10 +25,19 @@ const METHOD_LABELS = {
 
 function formatCaptureEvents(events, isHuman) {
     if (!events || events.length === 0) return null;
-    const parts = events.map((ev) => (METHOD_LABELS[ev.method] || "捕獲") + "で駒" + ev.value);
+    const parts = events.map((ev) => {
+        const label = METHOD_LABELS[ev.method] || "捕獲";
+        if (ev.pyramidPeel) {
+            return label + "でピラミッドの上層" + ev.value + "を剥がし（残" + ev.remainingValue + "）";
+        }
+        return label + "で駒" + ev.value;
+    });
+    const allPeels = events.every((ev) => ev.pyramidPeel);
     if (isHuman) {
+        if (allPeels) return parts.join("、") + "ました！";
         return parts.join("、") + "を獲りました！獲った駒はあなたの駒になります。";
     }
+    if (allPeels) return "相手が" + parts.join("、") + "ました。あなたの番です。";
     return "相手が" + parts.join("、") + "を獲りました。あなたの番です。";
 }
 
@@ -400,6 +409,8 @@ export class RithmomachiaGame {
             group.rotation.y = this.humanSide === 2 ? Math.PI : 0;
             group.userData.bodyMaterial = material;
             group.userData.trimMaterial = trimMaterial;
+            group.userData.value = piece.value;
+            group.userData.partsCount = piece.parts ? piece.parts.length : 0;
             this.pieceGroup.add(group);
             this.pieceMeshes.set(piece.id, group);
         }
@@ -472,6 +483,13 @@ export class RithmomachiaGame {
     }
 
     syncPieces() {
+        const needsRebuild = this.state.pieces.some((piece) => {
+            const group = this.pieceMeshes.get(piece.id);
+            if (!group) return true;
+            const partsCount = piece.parts ? piece.parts.length : 0;
+            return group.userData.value !== piece.value || group.userData.partsCount !== partsCount;
+        });
+        if (needsRebuild) this.buildPieceMeshes();
         const ivory = new this.THREE.Color(0xe8dcc0);
         const walnut = new this.THREE.Color(0x3d2413);
         for (const piece of this.state.pieces) {

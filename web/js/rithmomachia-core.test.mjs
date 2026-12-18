@@ -343,6 +343,48 @@ test("lastEvents records both ambuscade and siege triggered by a move", () => {
     ]);
 });
 
+test("siege on a multi-layer pyramid peels only the topmost layer", () => {
+    const state = bareState();
+    const blackPyr = addPiece(state, "pyramid", 190, 2, 4, 4, [
+        { shape: "square", value: 64 },
+        { shape: "square", value: 49 },
+        { shape: "triangle", value: 36 },
+        { shape: "triangle", value: 25 },
+        { shape: "round", value: 16 }
+    ]);
+    addPiece(state, "round", 2, 1, 3, 4);
+    addPiece(state, "round", 4, 1, 5, 4);
+    addPiece(state, "round", 6, 1, 4, 3);
+    const closer = addPiece(state, "round", 8, 1, 3, 6);
+    state.turn = 1;
+    const step = legalActions(state).find((a) => a.kind === "move" && a.pieceId === closer.id && a.to.x === 4 && a.to.y === 5);
+    assert.ok(step);
+    const next = applyAction(state, step);
+    const afterPyr = pieceById(next, blackPyr.id);
+    assert.equal(afterPyr.owner, 2);
+    assert.equal(afterPyr.value, 174);
+    assert.equal(afterPyr.parts.length, 4);
+    assert.equal(next.captures[0], 1);
+    assert.equal(next.capturedValue[0], 16);
+    assert.equal(next.winner, 0);
+    assert.deepEqual(next.lastEvents, [
+        { method: "siege", targetId: blackPyr.id, value: 16, pyramidPeel: true, remainingValue: 174 }
+    ]);
+
+    // When only 1 layer remains, siege converts the pyramid piece normally.
+    const single = bareState();
+    const lastLayer = addPiece(single, "pyramid", 64, 2, 4, 4, [{ shape: "square", value: 64 }]);
+    addPiece(single, "round", 2, 1, 3, 4);
+    addPiece(single, "round", 4, 1, 5, 4);
+    addPiece(single, "round", 6, 1, 4, 3);
+    const closer2 = addPiece(single, "round", 8, 1, 3, 6);
+    single.turn = 1;
+    const step2 = legalActions(single).find((a) => a.kind === "move" && a.pieceId === closer2.id && a.to.x === 4 && a.to.y === 5);
+    const next2 = applyAction(single, step2);
+    assert.equal(pieceById(next2, lastLayer.id).owner, 1);
+    assert.equal(next2.winner, 1); // deBonis >= 61
+});
+
 test("unknown variant is rejected", () => {
     assert.throws(() => createGame("numerology"), RangeError);
 });

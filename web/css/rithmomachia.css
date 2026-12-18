@@ -6,3 +6,17 @@
     font-size: 0.94rem;
     margin: 2px 0 8px;
 }
+
+.help h3 {
+    margin: 12px 0 4px;
+    font-size: 0.98rem;
+    color: #d8b25c;
+    font-family: Georgia, "Times New Roman", serif;
+}
+
+.help code {
+    padding: 0 4px;
+    border-radius: 3px;
+    background-color: rgba(236, 220, 178, 0.14);
+    color: #ecdcb2;
+}

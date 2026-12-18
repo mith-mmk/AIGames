@@ -107,7 +107,7 @@ export function createGame(input) {
 
 function signatureOf(state) {
     const sorted = [...state.pieces].sort((a, b) => a.id - b.id);
-    return state.turn + "|" + sorted.map((p) => p.owner + ":" + p.x + "," + p.y).join(";");
+    return state.turn + "|" + sorted.map((p) => p.owner + ":" + p.value + "@" + p.x + "," + p.y).join(";");
 }
 
 const QUIET_LIMIT = 100;
@@ -329,6 +329,25 @@ function convertPiece(state, victim, mover, method) {
     }
 }
 
+function peelPyramidLayer(state, victim, mover, method) {
+    let minIndex = 0;
+    for (let i = 1; i < victim.parts.length; i += 1) {
+        if (victim.parts[i].value < victim.parts[minIndex].value) minIndex = i;
+    }
+    const [peeled] = victim.parts.splice(minIndex, 1);
+    victim.value = pyramidValue(victim.parts);
+    state.captures[mover - 1] += 1;
+    state.capturedValue[mover - 1] += peeled.value;
+    state.lastAction = { kind: "capture", method, targetId: victim.id, peeledValue: peeled.value };
+    state.lastEvents.push({
+        method,
+        targetId: victim.id,
+        value: peeled.value,
+        pyramidPeel: true,
+        remainingValue: victim.value
+    });
+}
+
 function ambuscadeMatches(movedValue, partnerValue, victimValue) {
     if (movedValue + partnerValue === victimValue) return true;
     if (Math.abs(movedValue - partnerValue) === victimValue) return true;
@@ -383,7 +402,11 @@ function resolveSieges(state, mover) {
     for (const victimId of victims) {
         const victim = state.pieces.find((p) => p.id === victimId);
         if (victim && victim.owner !== mover) {
-            convertPiece(state, victim, mover, "siege");
+            if (victim.shape === "pyramid" && victim.parts && victim.parts.length > 1) {
+                peelPyramidLayer(state, victim, mover, "siege");
+            } else {
+                convertPiece(state, victim, mover, "siege");
+            }
         }
     }
 }
