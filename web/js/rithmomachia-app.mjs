@@ -397,6 +397,7 @@ export class RithmomachiaGame {
             group.add(label);
             const { x, z } = cellWorld(piece.x, piece.y);
             group.position.set(x, 0.03, z);
+            group.rotation.y = this.humanSide === 2 ? Math.PI : 0;
             group.userData.bodyMaterial = material;
             group.userData.trimMaterial = trimMaterial;
             this.pieceGroup.add(group);
@@ -478,6 +479,7 @@ export class RithmomachiaGame {
             if (!group) continue;
             const { x, z } = cellWorld(piece.x, piece.y);
             group.position.set(x, 0.03, z);
+            group.rotation.y = this.humanSide === 2 ? Math.PI : 0;
             group.userData.bodyMaterial.color.copy(piece.owner === WHITE ? ivory : walnut);
         }
     }
