@@ -12,7 +12,7 @@ import {
 import { createRng } from "./medieval-util.mjs";
 
 function bareState(variantId) {
-    const state = createGame(variantId || "standard");
+    const state = createGame(variantId || "beginner");
     state.pieces = [];
     return state;
 }
@@ -249,8 +249,12 @@ test("de corpore win at six captures", () => {
     assert.ok(attacker);
 });
 
-test("beginner variant has no ambuscade and pyramid capture wins", () => {
-    const state = bareState("beginner");
+test("custom beginner config has no ambuscade/siege and pyramid capture wins", () => {
+    const customBeginner = {
+        beginner: true, glory: false, deBonisTarget: null,
+        noJump: false, removeCaptured: false, pyramidLayerCapture: false
+    };
+    const state = bareState(customBeginner);
     addPiece(state, "round", 2, 1, 3, 3);
     const mover = addPiece(state, "round", 3, 1, 6, 6);
     const victim = addPiece(state, "triangle", 5, 2, 4, 4);
@@ -261,7 +265,7 @@ test("beginner variant has no ambuscade and pyramid capture wins", () => {
     const afterMove = applyAction(state, step);
     assert.equal(pieceById(afterMove, victim.id).owner, 2);
 
-    const state2 = bareState("beginner");
+    const state2 = bareState(customBeginner);
     addPiece(state2, "round", 190, 1, 3, 3);
     const pyramid = addPiece(state2, "pyramid", 190, 2, 4, 4, [{ shape: "round", value: 190 }]);
     state2.turn = 1;
@@ -270,8 +274,8 @@ test("beginner variant has no ambuscade and pyramid capture wins", () => {
     const next = applyAction(state2, capture);
     assert.equal(next.winner, 1);
 
-    // Beginner variant disables siege conversions.
-    const noSiege = bareState("beginner");
+    // Custom beginner config disables siege conversions.
+    const noSiege = bareState(customBeginner);
     addPiece(noSiege, "round", 16, 2, 4, 4);
     addPiece(noSiege, "round", 2, 1, 3, 4);
     addPiece(noSiege, "round", 4, 1, 5, 4);
@@ -338,8 +342,8 @@ test("lastEvents records both ambuscade and siege triggered by a move", () => {
     assert.equal(pieceById(next, ambVictim.id).owner, 1);
     assert.equal(pieceById(next, siegeVictim.id).owner, 1);
     assert.deepEqual(next.lastEvents, [
-        { method: "ambuscade", targetId: ambVictim.id, value: 10 },
-        { method: "siege", targetId: siegeVictim.id, value: 99 }
+        { method: "ambuscade", targetId: ambVictim.id, value: 10, removed: false },
+        { method: "siege", targetId: siegeVictim.id, value: 99, removed: false }
     ]);
 });
 
@@ -383,6 +387,72 @@ test("siege on a multi-layer pyramid peels only the topmost layer", () => {
     const next2 = applyAction(single, step2);
     assert.equal(pieceById(next2, lastLayer.id).owner, 1);
     assert.equal(next2.winner, 1); // deBonis >= 61
+});
+
+test("historical mode: intervening pieces block movement", () => {
+    const state = bareState("historical");
+    const tri = addPiece(state, "triangle", 5, 1, 3, 7);
+    addPiece(state, "round", 3, 2, 3, 8); // blocks (3,9) orthogonal 2-step
+    const triDests = reachableSquares(state, tri).map((d) => d.x + "," + d.y);
+    assert.ok(!triDests.includes("3,9"));
+    assert.ok(triDests.includes("3,5"));
+
+    const sq = addPiece(state, "square", 15, 1, 0, 7);
+    addPiece(state, "round", 2, 2, 2, 7); // blocks (3,7) orthogonal 3-step
+    const sqDests = reachableSquares(state, sq).map((d) => d.x + "," + d.y);
+    assert.ok(!sqDests.includes("3,7"));
+    assert.ok(sqDests.includes("0,10"));
+});
+
+test("historical mode: captured pieces are removed from the board", () => {
+    const state = bareState("historical");
+    addPiece(state, "round", 6, 1, 3, 7);
+    const victim = addPiece(state, "triangle", 6, 2, 4, 8);
+    addPiece(state, "round", 9, 2, 0, 15);
+    state.turn = 1;
+    const capture = legalActions(state).find((a) => a.kind === "capture" && a.targetId === victim.id);
+    assert.ok(capture);
+    const next = applyAction(state, capture);
+    assert.equal(pieceById(next, victim.id), null);
+    assert.equal(next.captures[0], 1);
+    assert.equal(next.lastEvents[0].removed, true);
+});
+
+test("historical mode: meeting a pyramid layer peels it, meeting the base collapses the pyramid", () => {
+    const parts = () => [
+        { shape: "square", value: 64 },
+        { shape: "square", value: 49 },
+        { shape: "triangle", value: 36 },
+        { shape: "triangle", value: 25 },
+        { shape: "round", value: 16 }
+    ];
+    // Layer peel (16)
+    const s1 = bareState("historical");
+    addPiece(s1, "round", 16, 1, 3, 3);
+    const pyr1 = addPiece(s1, "pyramid", 190, 2, 4, 4, parts());
+    s1.turn = 1;
+    const peelCap = legalActions(s1).find((a) => a.kind === "capture" && a.targetId === pyr1.id && a.method === "meeting");
+    assert.ok(peelCap);
+    const n1 = applyAction(s1, peelCap);
+    const after1 = pieceById(n1, pyr1.id);
+    assert.ok(after1);
+    assert.equal(after1.value, 174);
+    assert.equal(after1.parts.length, 4);
+    assert.equal(n1.capturedValue[0], 16);
+
+    // Base collapse (64) -> removes entire remaining pyramid
+    const s2 = bareState("historical");
+    addPiece(s2, "round", 64, 1, 3, 3);
+    const pyr2 = addPiece(s2, "pyramid", 190, 2, 4, 4, parts());
+    addPiece(s2, "round", 9, 2, 0, 15);
+    s2.turn = 1;
+    const baseCap = legalActions(s2).find((a) => a.kind === "capture" && a.targetId === pyr2.id && a.method === "meeting");
+    assert.ok(baseCap);
+    const n2 = applyAction(s2, baseCap);
+    assert.equal(pieceById(n2, pyr2.id), null);
+    assert.equal(n2.capturedValue[0], 190);
+    assert.equal(n2.lastEvents[0].baseCollapse, true);
+    assert.equal(n2.winner, 1); // deBonis >= 61
 });
 
 test("unknown variant is rejected", () => {

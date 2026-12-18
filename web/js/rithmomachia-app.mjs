@@ -30,12 +30,16 @@ function formatCaptureEvents(events, isHuman) {
         if (ev.pyramidPeel) {
             return label + "でピラミッドの上層" + ev.value + "を剥がし（残" + ev.remainingValue + "）";
         }
+        if (ev.baseCollapse) {
+            return label + "で基底を崩しピラミッド全体（" + ev.value + "）";
+        }
         return label + "で駒" + ev.value;
     });
     const allPeels = events.every((ev) => ev.pyramidPeel);
+    const anyRemoved = events.some((ev) => ev.removed);
     if (isHuman) {
         if (allPeels) return parts.join("、") + "ました！";
-        return parts.join("、") + "を獲りました！獲った駒はあなたの駒になります。";
+        return parts.join("、") + (anyRemoved ? "を捕虜にしました！" : "を獲りました！獲った駒はあなたの駒になります。");
     }
     if (allPeels) return "相手が" + parts.join("、") + "ました。あなたの番です。";
     return "相手が" + parts.join("、") + "を獲りました。あなたの番です。";
@@ -68,7 +72,7 @@ export class RithmomachiaGame {
         this.camera = null;
         this.raycaster = null;
         this.state = null;
-        this.variantId = (ui.variantSelect && ui.variantSelect.value) || "standard";
+        this.variantId = (ui.variantSelect && ui.variantSelect.value) || "historical";
         this.difficultyId = (ui.difficultySelect && ui.difficultySelect.value) || "medium";
         this.humanSide = ui.sideSelect && ui.sideSelect.value === "second" ? 2 : 1;
         this.rng = createRng(161803);
@@ -483,12 +487,13 @@ export class RithmomachiaGame {
     }
 
     syncPieces() {
-        const needsRebuild = this.state.pieces.some((piece) => {
-            const group = this.pieceMeshes.get(piece.id);
-            if (!group) return true;
-            const partsCount = piece.parts ? piece.parts.length : 0;
-            return group.userData.value !== piece.value || group.userData.partsCount !== partsCount;
-        });
+        const needsRebuild = this.pieceMeshes.size !== this.state.pieces.length ||
+            this.state.pieces.some((piece) => {
+                const group = this.pieceMeshes.get(piece.id);
+                if (!group) return true;
+                const partsCount = piece.parts ? piece.parts.length : 0;
+                return group.userData.value !== piece.value || group.userData.partsCount !== partsCount;
+            });
         if (needsRebuild) this.buildPieceMeshes();
         const ivory = new this.THREE.Color(0xe8dcc0);
         const walnut = new this.THREE.Color(0x3d2413);

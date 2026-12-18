@@ -2,8 +2,8 @@
 // Plays complete games with the core AI and reports outcomes, so balance
 // or stall problems surface without a browser.
 //
-// Usage: node scripts/rithmomachia-cpu-vs-cpu.mjs [games] [p1Level] [p2Level] [maxPlies] [seed]
-// Example: node scripts/rithmomachia-cpu-vs-cpu.mjs 3 medium medium 600 20261215
+// Usage: node scripts/rithmomachia-cpu-vs-cpu.mjs [games] [p1Level] [p2Level] [maxPlies] [seed] [variant]
+// Example: node scripts/rithmomachia-cpu-vs-cpu.mjs 3 medium medium 600 20261215 historical
 
 import {
     applyAction,
@@ -19,10 +19,11 @@ const p1Level = args[1] || "medium";
 const p2Level = args[2] || "medium";
 const maxPlies = Math.max(10, Number(args[3] || 600));
 const baseSeed = Number(args[4] || 20261215);
+const variantId = args[5] || "historical";
 
 function playGame(index) {
     const rng = createRng(baseSeed + index * 1013904223);
-    let state = createGame("standard");
+    let state = createGame(variantId);
     const started = Date.now();
     let plies = 0;
     let lastCapturePly = 0;

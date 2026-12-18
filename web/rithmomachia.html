@@ -23,8 +23,8 @@
     <div class="hud" aria-label="ゲーム設定">
         <label>ルール
             <select id="variantSelect">
-                <option value="standard" selected>完全ルール</option>
-                <option value="beginner">入門ルール</option>
+                <option value="historical" selected>史実ルール</option>
+                <option value="beginner">初心者ルール</option>
             </select>
         </label>
         <label>手番
@@ -47,17 +47,17 @@
     <p class="rith-note">盤面をドラッグで回転、ホイールでズーム。自分の駒をクリックし、金の点（移動先）か赤い輪の相手駒をクリックします。</p>
     <details class="help">
         <summary>ルールと操作方法（初心者向けガイド）</summary>
-        <h3>1. まずはここから（基本操作）</h3>
+        <h3>1. まずはここから（基本操作と2つのルール）</h3>
         <ul>
-            <li><strong>最初は「入門ルール」がおすすめ</strong>です（複雑な待ち伏せ・包囲・数列勝ちなしで遊べます）。</li>
+            <li><strong>史実ルール</strong>（標準）：途中の駒を飛び越せない／獲った駒は盤から取り除かれる（捕虜）／ピラミッドは各層の値で1枚ずつ剥がせ、基底（白36・黒64）を獲ると全体が崩壊。</li>
+            <li><strong>初心者ルール</strong>：途中の駒を飛び越えて動ける／獲った駒は自分の色に変わって盤に残る／ピラミッドは合計値で捕獲（包囲は1層剥がし）。</li>
             <li>自分の駒をクリックすると、<strong>金の点＝移動できるマス</strong>、<strong>赤い輪＝今すぐ獲れる敵駒</strong>が表示されます。</li>
-            <li>獲った敵駒は自分の色に変わり、次の手番から自分の駒として使えます。</li>
         </ul>
         <h3>2. 駒の動き（3つの形＋ピラミッド）</h3>
         <ul>
             <li><strong>丸駒</strong>：斜めに1マスだけ進みます。</li>
-            <li><strong>三角駒</strong>：縦横に2マス、または桂馬跳び（1×2）で進みます（途中の駒を飛び越えます）。</li>
-            <li><strong>四角駒</strong>：縦横に3マス、または大桂馬跳び（2×3）で進みます（途中の駒を飛び越えます）。</li>
+            <li><strong>三角駒</strong>：縦横に2マス、または桂馬跳び（1×2）で進みます。</li>
+            <li><strong>四角駒</strong>：縦横に3マス、または大桂馬跳び（2×3）で進みます。</li>
             <li><strong>ピラミッド</strong>：中に積まれた駒（丸・三角・四角）すべての動きが使えます。</li>
         </ul>
         <h3>3. 敵の駒を獲る4つの方法</h3>
@@ -66,11 +66,11 @@
             <li><strong>② 襲撃（かけ算）</strong>：間が空きマスだけの一直線上で、<code>自分の数 × 距離（マス数）＝ 敵の数</code> なら獲れます（赤い輪が出ます）。例：<code>4</code> が3マス先の <code>12</code> を獲る。</li>
             <li><strong>③ 待ち伏せ（2駒の計算・自動発動）</strong>：駒を動かした後、動かした駒と別の味方駒の両方から届く敵駒に対し、2つの味方駒の <code>＋ / − / × / ÷</code> が敵の数と一致すると自動で獲れます。例：<code>4</code> と <code>6</code> が届くと <code>10</code>・<code>2</code>・<code>24</code> を獲れる。</li>
             <li><strong>④ 包囲（囲み・自動発動）</strong>：敵駒の上下左右4マス（または斜め4マス）をすべて味方駒か盤端で塞ぐと自動で獲れます。<strong>ピラミッドは包囲しても丸ごと獲れず、一番上の層が1枚だけ剥がれます</strong>（残り1層になると丸ごと獲れます）。</li>
+            <li><strong>史実ルールでのピラミッド捕獲</strong>：出会い・襲撃・待ち伏せでピラミッドの各層の値と一致すると<strong>その層が1枚剥がれ</strong>、基底（白 <code>36</code>・黒 <code>64</code>）または合計値と一致すると<strong>全体が崩壊して丸ごと捕獲</strong>できます。</li>
         </ul>
         <h3>4. 勝ち方（どれか1つを達成）</h3>
         <ul>
-            <li><strong>完全ルール</strong>：①駒を<strong>6個獲る</strong> ／ ②獲った数の合計が<strong>61以上</strong> ／ ③相手陣地（盤の向こう側半分）で3個並べて<strong>等差・等比・調和数列</strong>（例：<code>2, 4, 6</code> や <code>2, 4, 8</code>）を作る。</li>
-            <li><strong>入門ルール</strong>：駒を<strong>6個獲る</strong>か、相手の<strong>ピラミッドを獲る</strong>と勝利。</li>
+            <li>①駒を<strong>6個獲る</strong>（デ・コルポレ） ／ ②獲った数の合計が<strong>61以上</strong>（デ・ボニス） ／ ③相手陣地（盤の向こう側半分）で3個並べて<strong>等差・等比・調和数列</strong>（例：<code>2, 4, 6</code> や <code>2, 4, 8</code>）を作る。</li>
         </ul>
         <h3>5. ピラミッドの内訳</h3>
         <ul>

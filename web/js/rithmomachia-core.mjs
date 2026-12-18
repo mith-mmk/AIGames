@@ -8,17 +8,36 @@
 import { difficultyById, chooseScoredMove } from "./medieval-util.mjs";
 
 export const RITHMOMACHIA_VARIANTS = Object.freeze([
-    Object.freeze({ id: "standard", label: "完全ルール", beginner: false }),
-    Object.freeze({ id: "beginner", label: "入門ルール", beginner: true })
+    Object.freeze({ id: "historical", label: "史実ルール", beginner: false }),
+    Object.freeze({ id: "beginner", label: "初心者ルール", beginner: false })
 ]);
 
 const MATE = 100000;
 export const BOARD_W = 8;
 export const BOARD_H = 16;
 
+const HISTORICAL_PRESET = {
+    deCorporeTarget: 6,
+    deBonisTarget: 61,
+    glory: true,
+    beginner: false,
+    noJump: true,
+    removeCaptured: true,
+    pyramidLayerCapture: true
+};
+
 const CONFIG_PRESETS = {
-    standard: { deCorporeTarget: 6, deBonisTarget: 61, glory: true, beginner: false },
-    beginner: { deCorporeTarget: 6, deBonisTarget: null, glory: false, beginner: true }
+    historical: HISTORICAL_PRESET,
+    standard: HISTORICAL_PRESET,
+    beginner: {
+        deCorporeTarget: 6,
+        deBonisTarget: 61,
+        glory: true,
+        beginner: false,
+        noJump: false,
+        removeCaptured: false,
+        pyramidLayerCapture: false
+    }
 };
 
 function normalizeConfig(input) {
@@ -32,7 +51,10 @@ function normalizeConfig(input) {
         deCorporeTarget: config.deCorporeTarget === undefined ? 6 : config.deCorporeTarget,
         deBonisTarget: config.deBonisTarget === undefined ? 61 : config.deBonisTarget,
         glory: config.glory !== false,
-        beginner: config.beginner === true
+        beginner: config.beginner === true,
+        noJump: config.noJump !== undefined ? config.noJump : true,
+        removeCaptured: config.removeCaptured !== undefined ? config.removeCaptured : true,
+        pyramidLayerCapture: config.pyramidLayerCapture !== undefined ? config.pyramidLayerCapture : true
     });
 }
 
@@ -202,17 +224,67 @@ function inBoard(x, y) {
     return x >= 0 && x < BOARD_W && y >= 0 && y < BOARD_H;
 }
 
+function pathClear(state, piece, dx, dy) {
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    const sx = Math.sign(dx);
+    const sy = Math.sign(dy);
+    if (ax <= 1 && ay <= 1) return true;
+    // Orthogonal 2 or 3: every intermediate square must be empty.
+    if (ax === 0 || ay === 0) {
+        const steps = Math.max(ax, ay);
+        for (let s = 1; s < steps; s += 1) {
+            if (pieceAt(state, piece.x + sx * s, piece.y + sy * s)) return false;
+        }
+        return true;
+    }
+    // Knight (1x2) / Zebra (2x3) L-paths: at least one 1-step entry square
+    // (diagonal or long-axis) must be unblocked so boxed-in pieces cannot leap.
+    const diagClear = !pieceAt(state, piece.x + sx, piece.y + sy);
+    const axisClear = ax > ay
+        ? !pieceAt(state, piece.x + sx, piece.y)
+        : !pieceAt(state, piece.x, piece.y + sy);
+    if (ax + ay <= 3) return diagClear || axisClear;
+    const axis2Clear = axisClear && (ax > ay
+        ? !pieceAt(state, piece.x + 2 * sx, piece.y)
+        : !pieceAt(state, piece.x, piece.y + 2 * sy));
+    const diag2Clear = diagClear && !pieceAt(state, piece.x + 2 * sx, piece.y + 2 * sy);
+    return axis2Clear || diag2Clear;
+}
+
 // Squares the piece could move to (ignoring whether the destination is
-// occupied, which matters for meeting captures). All moves are exact-distance
-// leaps, so intervening pieces do not block.
+// occupied, which matters for meeting captures). In historical mode,
+// intervening pieces block movement; in beginner mode, pieces leap freely.
 export function reachableSquares(state, piece) {
     const result = [];
+    const noJump = !!state.variant.noJump;
     for (const [dx, dy] of moveOffsets(piece)) {
         const tx = piece.x + dx;
         const ty = piece.y + dy;
-        if (inBoard(tx, ty)) result.push({ x: tx, y: ty });
+        if (!inBoard(tx, ty)) continue;
+        if (noJump && !pathClear(state, piece, dx, dy)) continue;
+        result.push({ x: tx, y: ty });
     }
     return result;
+}
+
+function pyramidBaseValue(piece) {
+    if (!piece.parts || piece.parts.length === 0) return piece.value;
+    let max = piece.parts[0].value;
+    for (let i = 1; i < piece.parts.length; i += 1) {
+        if (piece.parts[i].value > max) max = piece.parts[i].value;
+    }
+    return max;
+}
+
+function matchPyramidPart(victim, value) {
+    if (value === victim.value || value === pyramidBaseValue(victim)) {
+        return { full: true };
+    }
+    if (victim.parts && victim.parts.some((part) => part.value === value)) {
+        return { full: false, partValue: value };
+    }
+    return null;
 }
 
 function moveActionsFor(state, piece) {
@@ -231,14 +303,22 @@ function captureActionsFor(state, player) {
     }
     const canReach = (piece, target) =>
         (reachByPiece.get(piece.id) || []).some((sq) => sq.x === target.x && sq.y === target.y);
+    const useLayers = !!state.variant.pyramidLayerCapture;
     for (const victim of foes) {
-        const direct = [];
+        const isMultiPyramid = useLayers && victim.shape === "pyramid" && victim.parts && victim.parts.length > 1;
         const meetingPairs = new Set();
         for (const attacker of friends) {
             if (!canReach(attacker, victim)) continue;
-            if (attacker.value === victim.value) {
+            if (isMultiPyramid) {
+                if (matchPyramidPart(victim, attacker.value)) {
+                    actions.push({
+                        kind: "capture", pieceId: attacker.id, partnerId: null,
+                        targetId: victim.id, method: "meeting", targetValue: attacker.value
+                    });
+                    meetingPairs.add(attacker.id + "->" + victim.id);
+                }
+            } else if (attacker.value === victim.value) {
                 actions.push({ kind: "capture", pieceId: attacker.id, partnerId: null, targetId: victim.id, method: "meeting" });
-                direct.push(attacker);
                 meetingPairs.add(attacker.id + "->" + victim.id);
             }
         }
@@ -251,18 +331,24 @@ function captureActionsFor(state, player) {
                         if (!inBoard(tx, ty)) break;
                         const occupant = pieceAt(state, tx, ty);
                         if (occupant) {
-                            // Assault: attacker value times the distance in
-                            // squares equals the victim value.
-                            if (occupant.id === victim.id && attacker.value * dist === victim.value &&
-                                attacker.value < victim.value && !meetingPairs.has(attacker.id + "->" + victim.id)) {
-                                actions.push({ kind: "capture", pieceId: attacker.id, partnerId: null, targetId: victim.id, method: "assault" });
+                            const product = attacker.value * dist;
+                            if (occupant.id === victim.id && !meetingPairs.has(attacker.id + "->" + victim.id)) {
+                                if (isMultiPyramid) {
+                                    if (attacker.value < product && matchPyramidPart(victim, product)) {
+                                        actions.push({
+                                            kind: "capture", pieceId: attacker.id, partnerId: null,
+                                            targetId: victim.id, method: "assault", targetValue: product
+                                        });
+                                    }
+                                } else if (product === victim.value && attacker.value < victim.value) {
+                                    actions.push({ kind: "capture", pieceId: attacker.id, partnerId: null, targetId: victim.id, method: "assault" });
+                                }
                             }
                             break;
                         }
                     }
                 }
             }
-            void direct;
         }
     }
     return actions;
@@ -318,23 +404,40 @@ function checkGloryWin(state, player) {
     return false;
 }
 
-function convertPiece(state, victim, mover, method) {
-    victim.owner = mover;
+function convertPiece(state, victim, mover, method, extra) {
     state.captures[mover - 1] += 1;
     state.capturedValue[mover - 1] += victim.value;
+    const removed = !!state.variant.removeCaptured;
+    if (removed) {
+        state.pieces = state.pieces.filter((p) => p.id !== victim.id);
+    } else {
+        victim.owner = mover;
+    }
     state.lastAction = { kind: "capture", method, targetId: victim.id };
-    state.lastEvents.push({ method, targetId: victim.id, value: victim.value });
+    state.lastEvents.push({
+        method,
+        targetId: victim.id,
+        value: victim.value,
+        removed,
+        ...(extra || {})
+    });
     if (state.variant.beginner && victim.shape === "pyramid") {
         state.winner = mover;
     }
 }
 
-function peelPyramidLayer(state, victim, mover, method) {
-    let minIndex = 0;
-    for (let i = 1; i < victim.parts.length; i += 1) {
-        if (victim.parts[i].value < victim.parts[minIndex].value) minIndex = i;
+function peelPyramidLayer(state, victim, mover, method, targetValue) {
+    let partIndex = -1;
+    if (targetValue != null) {
+        partIndex = victim.parts.findIndex((p) => p.value === targetValue);
     }
-    const [peeled] = victim.parts.splice(minIndex, 1);
+    if (partIndex < 0) {
+        partIndex = 0;
+        for (let i = 1; i < victim.parts.length; i += 1) {
+            if (victim.parts[i].value < victim.parts[partIndex].value) partIndex = i;
+        }
+    }
+    const [peeled] = victim.parts.splice(partIndex, 1);
     victim.value = pyramidValue(victim.parts);
     state.captures[mover - 1] += 1;
     state.capturedValue[mover - 1] += peeled.value;
@@ -348,13 +451,15 @@ function peelPyramidLayer(state, victim, mover, method) {
     });
 }
 
-function ambuscadeMatches(movedValue, partnerValue, victimValue) {
-    if (movedValue + partnerValue === victimValue) return true;
-    if (Math.abs(movedValue - partnerValue) === victimValue) return true;
-    if (movedValue * partnerValue === victimValue) return true;
-    if (partnerValue !== 0 && movedValue % partnerValue === 0 && movedValue / partnerValue === victimValue) return true;
-    if (movedValue !== 0 && partnerValue % movedValue === 0 && partnerValue / movedValue === victimValue) return true;
-    return false;
+function ambuscadeResults(movedValue, partnerValue) {
+    const results = [
+        movedValue + partnerValue,
+        Math.abs(movedValue - partnerValue),
+        movedValue * partnerValue
+    ];
+    if (partnerValue !== 0 && movedValue % partnerValue === 0) results.push(movedValue / partnerValue);
+    if (movedValue !== 0 && partnerValue % movedValue === 0) results.push(partnerValue / movedValue);
+    return results;
 }
 
 // After a move, enemies sandwiched within reach of both the moved piece and
@@ -362,23 +467,46 @@ function ambuscadeMatches(movedValue, partnerValue, victimValue) {
 // (sum, difference, product, or exact quotient) equals their value.
 function resolveAmbuscades(state, mover, movedPiece) {
     if (state.variant.beginner) return;
+    const useLayers = !!state.variant.pyramidLayerCapture;
     const victims = [];
     const movedReach = reachableSquares(state, movedPiece);
     for (const victim of state.pieces) {
         if (victim.owner === mover) continue;
         if (!movedReach.some((sq) => sq.x === victim.x && sq.y === victim.y)) continue;
+        const isMultiPyramid = useLayers && victim.shape === "pyramid" && victim.parts && victim.parts.length > 1;
         for (const partner of state.pieces) {
             if (partner.owner !== mover || partner.id === movedPiece.id) continue;
             const partnerReach = reachableSquares(state, partner);
             if (!partnerReach.some((sq) => sq.x === victim.x && sq.y === victim.y)) continue;
-            if (ambuscadeMatches(movedPiece.value, partner.value, victim.value)) {
-                victims.push(victim);
+            const candidates = ambuscadeResults(movedPiece.value, partner.value);
+            if (isMultiPyramid) {
+                let bestMatch = null;
+                for (const val of candidates) {
+                    const m = matchPyramidPart(victim, val);
+                    if (m && (!bestMatch || m.full)) {
+                        bestMatch = { val, match: m };
+                        if (m.full) break;
+                    }
+                }
+                if (bestMatch) {
+                    victims.push({ victim, ...bestMatch });
+                    break;
+                }
+            } else if (candidates.includes(victim.value)) {
+                victims.push({ victim, match: { full: true }, val: victim.value });
                 break;
             }
         }
     }
-    for (const victim of victims) {
-        if (victim.owner !== mover) convertPiece(state, victim, mover, "ambuscade");
+    for (const entry of victims) {
+        const { victim, match, val } = entry;
+        if (victim.owner === mover) continue;
+        if (!match.full) {
+            peelPyramidLayer(state, victim, mover, "ambuscade", match.partValue);
+        } else {
+            const extra = (victim.shape === "pyramid" && val === pyramidBaseValue(victim)) ? { baseCollapse: true } : null;
+            convertPiece(state, victim, mover, "ambuscade", extra);
+        }
     }
 }
 
@@ -427,16 +555,17 @@ export function applyAction(state, action, options) {
     } else if (action.kind === "capture") {
         const victim = pieceById(next, action.targetId);
         if (!victim) throw new RangeError("Unknown victim: " + action.targetId);
-        victim.owner = mover;
-        next.captures[mover - 1] += 1;
-        next.capturedValue[mover - 1] += victim.value;
-        next.lastAction = {
-            kind: "capture", pieceId: action.pieceId, partnerId: action.partnerId || null,
-            targetId: action.targetId, method: action.method
-        };
-        next.lastEvents.push({ method: action.method, targetId: victim.id, value: victim.value });
-        if (state.variant.beginner && victim.shape === "pyramid") {
-            next.winner = mover;
+        const isMultiPyramid = next.variant.pyramidLayerCapture && victim.shape === "pyramid" && victim.parts && victim.parts.length > 1;
+        if (isMultiPyramid && action.targetValue != null) {
+            const match = matchPyramidPart(victim, action.targetValue);
+            if (match && !match.full) {
+                peelPyramidLayer(next, victim, mover, action.method, match.partValue);
+            } else {
+                const extra = action.targetValue === pyramidBaseValue(victim) ? { baseCollapse: true } : null;
+                convertPiece(next, victim, mover, action.method, extra);
+            }
+        } else {
+            convertPiece(next, victim, mover, action.method);
         }
     } else {
         throw new RangeError("Unknown Rithmomachia action: " + action.kind);
