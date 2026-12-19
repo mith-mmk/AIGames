@@ -404,10 +404,13 @@ export class TablesGame {
         this.variantId = variantId;
         this.selected = null;
         this.busy = false;
+        this.diceAnim = null;
         this.state = createGame(this.variantId);
+        if (!this.THREE || !this.scene || !this.camera) return;
         this.cam.baseAzimuth = this.humanSide === 2 ? Math.PI : 0;
         this.cam.azimuth = this.cam.baseAzimuth;
         this.applyCamera();
+        if (this.diceMeshes.length > 0) this.snapDice([6, 3]);
         this.syncStones();
         this.syncHighlights();
         this.syncHUD(this.humanSide === 2
@@ -593,6 +596,7 @@ export class TablesGame {
     }
 
     applyCamera() {
+        if (!this.THREE || !this.camera) return;
         const THREE = this.THREE;
         const target = new THREE.Vector3(0, 0.2, 0);
         const { azimuth, elevation, distance } = this.cam;
@@ -766,23 +770,28 @@ export class TablesGame {
         const state = this.state;
         if (!state || state.winner || state.turn !== this.humanSide || state.dice || this.busy) return;
         this.ensureAudio();
+        const token = this.comToken;
         this.busy = true;
         this.updateButtons();
         this.state = rollDice(state, this.rng);
         this.animateDice(this.state.dice);
         this.playTone(760, 0.08, 0.1);
         await pacer(660);
-        this.busy = false;
-        this.syncHUD("出目 " + this.state.dice.join("・") + "。石を選んでください。");
+        if (this.destroyed || token !== this.comToken) return;
         if (legalSubMoves(this.state).length === 0) {
-            this.setMessage("動かせる石がありません。番を終えます…");
+            this.syncHUD("出目 " + this.state.dice.join("・") + "。動かせる石がありません。番を終えます…");
             await pacer(700);
+            if (this.destroyed || token !== this.comToken) return;
             this.state = passTurn(this.state);
+            this.busy = false;
             this.syncStones();
             this.syncHighlights();
             this.syncHUD("相手の番です。");
             void this.runCom(this.comToken);
+            return;
         }
+        this.busy = false;
+        this.syncHUD("出目 " + this.state.dice.join("・") + "。石を選んでください。");
     }
 
     finishGame() {
@@ -822,6 +831,7 @@ export class TablesGame {
                 this.playTone(330, 0.07, 0.07);
                 await pacer(380);
             }
+            if (this.destroyed || token !== this.comToken) return;
             if (this.state.winner) {
                 this.finishGame();
                 return;

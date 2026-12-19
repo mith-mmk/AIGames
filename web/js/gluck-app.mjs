@@ -316,8 +316,10 @@ export class GluckGame {
         this.token += 1;
         this.variantId = variantId;
         this.busy = false;
+        this.diceAnim = null;
         this.selectedDie = null;
         this.state = createGame(this.variantId);
+        if (!this.THREE || !this.scene || !this.camera) return;
         this.snapDice({ player: [6, 6, 6], com: [1, 2, 3] });
         this.syncChips();
         this.syncSelectionRing();
@@ -453,6 +455,7 @@ export class GluckGame {
     }
 
     applyCamera() {
+        if (!this.THREE || !this.camera) return;
         const THREE = this.THREE;
         const target = new THREE.Vector3(0, 0.2, 0);
         const { azimuth, elevation, distance } = this.cam;
@@ -563,6 +566,7 @@ export class GluckGame {
         if (this.state.phase === "rerollPlayer") {
             this.syncHUD("振り直す目を選ぶか、パスしてください。" + (canAffordReroll(this.state, "player") ? "追加賭け金は " + this.state.ante + " です。" : "追加賭け金を払えません。"));
         } else {
+            this.syncHUD("出目が揃いました。勝敗を判定します…");
             void this.finishRound(token);
             return;
         }
@@ -618,6 +622,9 @@ export class GluckGame {
                 this.animateDice(this.state.dice, "com", comRerollIndex);
                 this.playTone(700, 0.06, 0.09);
                 await pacer(620);
+                if (this.destroyed || token !== this.token) return;
+                this.syncHUD("相手がサイコロを振り直しました…");
+                await pacer(500);
                 if (this.destroyed || token !== this.token) return;
             }
         }

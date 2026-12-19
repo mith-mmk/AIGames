@@ -332,6 +332,7 @@ export class MorrisGame {
     }
 
     applyCamera() {
+        if (!this.THREE || !this.camera) return;
         const THREE = this.THREE;
         const target = new THREE.Vector3(0, 0.2, 0);
         const { azimuth, elevation, distance } = this.cam;
@@ -357,6 +358,7 @@ export class MorrisGame {
         this.variantId = variantId;
         this.selected = null;
         this.state = createGame(this.variantId);
+        if (!this.THREE || !this.scene || !this.camera) return;
         if (this.boardTop) {
             const fresh = this.makeBoardTexture();
             this.boardTop.material.map = fresh;
@@ -368,7 +370,10 @@ export class MorrisGame {
         this.syncHUD(this.humanSide === 2
             ? "新しい対局を開始しました。相手が先手です。"
             : "新しい対局を開始しました。あなたの番です。");
-        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
+        if (this.state.turn !== this.humanSide) {
+            this.comToken += 1;
+            void this.runCom(this.comToken);
+        }
     }
 
     rebuildPointMeshes() {
@@ -633,7 +638,10 @@ export class MorrisGame {
             return;
         }
         this.syncHUD(message || null);
-        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
+        if (this.state.turn !== this.humanSide) {
+            this.comToken += 1;
+            void this.runCom(this.comToken);
+        }
     }
 
     finishGame() {

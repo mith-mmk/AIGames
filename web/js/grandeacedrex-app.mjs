@@ -466,9 +466,13 @@ export class GrandeAcedrexGame {
         this.variantId = variantId;
         this.selected = null;
         this.hoveredCell = null;
+        this.busy = false;
+        this.diceAnim = null;
+        this.state = createGame(this.variantId);
+        if (!this.THREE || !this.scene || !this.camera) return;
+        if (this.diceMesh) this.diceMesh.position.y = 0.62;
         this.cam.azimuth = this.baseAzimuth();
         this.applyCamera();
-        this.state = createGame(this.variantId);
         this.syncPieces();
         this.syncHighlights();
         this.syncPieceInfo(null);
@@ -682,6 +686,7 @@ export class GrandeAcedrexGame {
     }
 
     applyCamera() {
+        if (!this.THREE || !this.camera) return;
         const THREE = this.THREE;
         const target = new THREE.Vector3(0, 0.2, 0);
         const { azimuth, elevation, distance } = this.cam;
@@ -833,7 +838,10 @@ export class GrandeAcedrexGame {
             return;
         }
         this.syncHUD(captured ? "獲りました！" : null);
-        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
+        if (this.state.turn !== this.humanSide) {
+            this.comToken += 1;
+            void this.runCom(this.comToken);
+        }
     }
 
     finishGame() {
@@ -862,10 +870,14 @@ export class GrandeAcedrexGame {
         this.playTone(760, 0.08, 0.1);
         const label = TYPE_LABELS[this.state.diceType] || this.state.diceType;
         if (legalMoves(this.state).length === 0) {
+            const token = this.comToken;
+            this.busy = true;
+            this.updateControls();
             this.syncHUD("サイコロは「" + label + "」。動かせないので番を終えます…");
             await pacer(800);
-            if (this.destroyed) return;
+            if (this.destroyed || token !== this.comToken) return;
             this.state = passDiceTurn(this.state);
+            this.busy = false;
             this.syncPieces();
             this.syncHighlights();
             if (this.state.winner) {
@@ -873,6 +885,7 @@ export class GrandeAcedrexGame {
                 return;
             }
             this.syncHUD("相手の番です。");
+            this.comToken += 1;
             void this.runCom(this.comToken);
             return;
         }
@@ -919,7 +932,7 @@ export class GrandeAcedrexGame {
             this.syncHUD(this.state.variant.dice
                 ? "あなたの番です。サイコロを振ってください。"
                 : "あなたの番です。");
-            await pacer(250);
+            if (this.state.turn !== this.humanSide) await pacer(250);
         }
     }
 

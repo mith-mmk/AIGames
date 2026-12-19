@@ -284,8 +284,10 @@ export class HazardGame {
         this.token += 1;
         this.variantId = variantId;
         this.busy = false;
+        this.diceAnim = null;
         this.state = createGame(this.variantId);
         this.state.caster = this.playerIsCaster ? "player" : "com";
+        if (!this.THREE || !this.scene || !this.camera) return;
         this.snapDice([6, 3]);
         this.syncChips();
         this.syncHUD(this.playerIsCaster
@@ -421,6 +423,7 @@ export class HazardGame {
     }
 
     applyCamera() {
+        if (!this.THREE || !this.camera) return;
         const THREE = this.THREE;
         const target = new THREE.Vector3(0, 0.2, 0);
         const { azimuth, elevation, distance } = this.cam;

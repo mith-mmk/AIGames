@@ -378,6 +378,7 @@ export class EscaquesGame {
         this.variantId = variantId;
         this.selected = null;
         this.state = createGame(this.variantId);
+        if (!this.THREE || !this.scene || !this.camera) return;
         this.prevAlive = [...this.state.alive];
         const bases = { 1: 0, 2: Math.PI / 2, 3: Math.PI, 4: -Math.PI / 2 };
         this.cam.baseAzimuth = bases[this.humanSide] || 0;
@@ -388,7 +389,10 @@ export class EscaquesGame {
         this.syncHUD(this.humanSide === 1
             ? "新しい対局を開始しました。あなたの番です。"
             : "新しい対局を開始しました。第1宮が先手です。");
-        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
+        if (this.state.turn !== this.humanSide) {
+            this.comToken += 1;
+            void this.runCom(this.comToken);
+        }
     }
 
     restart() {
@@ -515,6 +519,7 @@ export class EscaquesGame {
     }
 
     applyCamera() {
+        if (!this.THREE || !this.camera) return;
         const THREE = this.THREE;
         const target = new THREE.Vector3(0, 0.2, 0);
         const { azimuth, elevation, distance } = this.cam;
@@ -644,7 +649,10 @@ export class EscaquesGame {
         }
         const elimNote = this.noteEliminations(this.state);
         this.syncHUD(elimNote || (captured ? "獲りました！" : null));
-        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
+        if (this.state.turn !== this.humanSide) {
+            this.comToken += 1;
+            void this.runCom(this.comToken);
+        }
     }
 
     finishGame() {
@@ -682,7 +690,7 @@ export class EscaquesGame {
             const elimNote = this.noteEliminations(this.state);
             const turnMsg = this.state.turn === this.humanSide ? "あなたの番です。" : PLAYER_NAMES[this.state.turn] + "の番です。";
             this.syncHUD(elimNote || turnMsg);
-            await pacer(350);
+            if (this.state.turn !== this.humanSide) await pacer(350);
         }
     }
 

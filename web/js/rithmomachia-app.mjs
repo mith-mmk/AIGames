@@ -457,6 +457,7 @@ export class RithmomachiaGame {
         this.variantId = variantId;
         this.selectedA = null;
         this.state = createGame(this.variantId);
+        if (!this.THREE || !this.scene || !this.camera) return;
         this.cam.baseAzimuth = this.humanSide === 2 ? Math.PI : 0;
         this.cam.azimuth = this.cam.baseAzimuth;
         this.applyCamera();
@@ -620,6 +621,7 @@ export class RithmomachiaGame {
     }
 
     applyCamera() {
+        if (!this.THREE || !this.camera) return;
         const THREE = this.THREE;
         const target = new THREE.Vector3(0, 0.2, 0);
         const { azimuth, elevation, distance } = this.cam;
@@ -771,7 +773,10 @@ export class RithmomachiaGame {
         }
         const message = formatCaptureEvents(events, true) || "相手の番です。";
         this.syncHUD(message);
-        if (this.state.turn !== this.humanSide) void this.runCom(this.comToken);
+        if (this.state.turn !== this.humanSide) {
+            this.comToken += 1;
+            void this.runCom(this.comToken);
+        }
     }
 
     finishGame() {
@@ -808,7 +813,7 @@ export class RithmomachiaGame {
             }
             const message = formatCaptureEvents(events, false) || "あなたの番です。";
             this.syncHUD(message);
-            await pacer(300);
+            if (this.state.turn !== this.humanSide) await pacer(300);
         }
     }
 

@@ -324,6 +324,7 @@ export class CarneGame {
         this.variantId = variantId;
         this.showingLastTrick = false;
         this.state = createGame(this.variantId, this.rng);
+        if (!this.THREE || !this.scene || !this.camera) return;
         const bases = { 0: 0, 1: -Math.PI / 2, 2: Math.PI, 3: Math.PI / 2 };
         this.cam.baseAzimuth = bases[this.humanSeat] || 0;
         this.cam.azimuth = this.cam.baseAzimuth;
@@ -394,6 +395,7 @@ export class CarneGame {
     }
 
     applyCamera() {
+        if (!this.THREE || !this.camera) return;
         const THREE = this.THREE;
         const target = new THREE.Vector3(0, 0.1, 0);
         const { azimuth, elevation, distance } = this.cam;
@@ -488,6 +490,7 @@ export class CarneGame {
     }
 
     commitPlay(cardId) {
+        this.token += 1;
         const before = this.state;
         this.state = applyPlay(before, cardId);
         this.playTone(900, 0.06, 0.08);

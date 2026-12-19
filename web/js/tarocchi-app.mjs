@@ -406,6 +406,7 @@ export class TarocchiGame {
         this.variantId = variantId;
         this.showingLastTrick = false;
         this.state = createGame(this.variantId, this.rng);
+        if (!this.THREE || !this.scene || !this.camera) return;
         if (this.humanSeat >= this.state.players) {
             this.humanSeat = 0;
             if (this.ui.sideSelect) this.ui.sideSelect.value = "0";
@@ -476,6 +477,7 @@ export class TarocchiGame {
     }
 
     applyCamera() {
+        if (!this.THREE || !this.camera) return;
         const THREE = this.THREE;
         const target = new THREE.Vector3(0, 0.1, 0);
         const { azimuth, elevation, distance } = this.cam;
@@ -604,6 +606,7 @@ export class TarocchiGame {
             this.playTone(200, 0.08, 0.08);
             return;
         }
+        this.token += 1;
         const before = this.state;
         this.state = applyPlay(before, cardId);
         this.playTone(900, 0.06, 0.08);

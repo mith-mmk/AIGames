@@ -324,11 +324,13 @@ export class FoxGeeseGame {
         this.humanSide = humanSide;
         this.selected = null;
         this.state = createGame(this.variantId);
+        if (!this.THREE || !this.scene || !this.camera) return;
         this.syncPieces();
         this.syncHighlights();
         const sideLabel = this.humanSide === "fox" ? "狐" : "雁（ギース）";
         this.syncHUD("新しい対局を開始しました。あなたは" + sideLabel + "です。");
         if (this.state.turn !== this.humanSide && !this.state.winner) {
+            this.comToken += 1;
             void this.runCom(this.comToken);
         }
     }
@@ -465,6 +467,7 @@ export class FoxGeeseGame {
     }
 
     applyCamera() {
+        if (!this.THREE || !this.camera) return;
         const THREE = this.THREE;
         const target = new THREE.Vector3(0, 0.2, 0);
         const { azimuth, elevation, distance } = this.cam;
