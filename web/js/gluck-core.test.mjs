@@ -114,6 +114,27 @@ test("hell COM does not reroll an already winning hand", () => {
     assert.equal(state.pot, 20);
 });
 
+test("lastReroll tracks exact rerolled die index including same-value rerolls", () => {
+    let state = createGame("reroll");
+    state = startRound(state, 10);
+    state = rollAll(state, diceRng([6, 6, 2, 6, 6, 1]));
+    assert.deepEqual(state.lastReroll, { player: null, com: null });
+    state = playerReroll(state, 1, diceRng([6])); // same value as before
+    assert.equal(state.lastReroll.player, 1);
+    assert.deepEqual(state.dice.player, [6, 6, 2]);
+    state = comRerollDecision(state, "hell", diceRng([1])); // COM trails (6-6-1 vs 6-6-2), rerolls index 2 and lands on 1 again
+    assert.equal(state.lastReroll.com, 2);
+    assert.deepEqual(state.dice.com, [6, 6, 1]);
+    state = settleRound(state);
+    assert.deepEqual(state.lastReroll, { player: null, com: null });
+
+    let passState = createGame("reroll");
+    passState = startRound(passState, 10);
+    passState = rollAll(passState, diceRng([6, 6, 6, 1, 2, 3]));
+    passState = playerReroll(passState, null, diceRng([1]));
+    assert.equal(passState.lastReroll.player, null);
+});
+
 test("invalid moves are rejected", () => {
     const state = createGame("reroll");
     assert.throws(() => startRound(state, 0), RangeError);

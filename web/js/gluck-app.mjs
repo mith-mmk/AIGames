@@ -20,6 +20,7 @@ function pacer(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+const DIE_REST_Y = 0.32;
 const PLAYER_DICE_SPOTS = [
     { x: -1.7, z: 1.35 }, { x: -0.85, z: 1.5 }, { x: 0.0, z: 1.35 }
 ];
@@ -229,7 +230,7 @@ export class GluckGame {
         for (const side of ["player", "com"]) {
             this.diceMeshes[side] = spots[side].map((spot, index) => {
                 const die = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.58, 0.58), materials);
-                die.position.set(spot.x, 0.32, spot.z);
+                die.position.set(spot.x, DIE_REST_Y, spot.z);
                 die.castShadow = true;
                 die.userData.side = side;
                 die.userData.dieIndex = index;
@@ -257,23 +258,31 @@ export class GluckGame {
         return yaw.multiply(q);
     }
 
-    snapDice(dice) {
+    snapDice(dice, onlySide, onlyIndex) {
+        const index = Number.isInteger(onlyIndex) ? onlyIndex : null;
         for (const side of ["player", "com"]) {
+            if (onlySide && side !== onlySide) continue;
             const values = dice[side];
             if (!values) continue;
             values.forEach((value, i) => {
+                if (index !== null && i !== index) return;
                 const die = this.diceMeshes[side][i];
                 if (!die) return;
                 die.quaternion.copy(this.faceQuaternion(value));
+                die.position.y = DIE_REST_Y;
             });
         }
     }
 
-    animateDice(values, onlySide) {
-        this.diceAnim = { until: performance.now() + 560, values, onlySide: onlySide || null };
+    animateDice(values, onlySide, onlyIndex) {
+        const index = Number.isInteger(onlyIndex) ? onlyIndex : null;
+        this.diceAnim = { until: performance.now() + 560, values, onlySide: onlySide || null, onlyIndex: index };
         for (const side of ["player", "com"]) {
             if (onlySide && side !== onlySide) continue;
-            for (const die of this.diceMeshes[side]) die.position.y = 0.75;
+            this.diceMeshes[side].forEach((die, i) => {
+                if (index !== null && i !== index) return;
+                die.position.y = 0.75;
+            });
         }
     }
 
@@ -424,15 +433,16 @@ export class GluckGame {
                 if (now < this.diceAnim.until) {
                     for (const side of ["player", "com"]) {
                         if (this.diceAnim.onlySide && side !== this.diceAnim.onlySide) continue;
-                        for (const die of this.diceMeshes[side]) {
+                        this.diceMeshes[side].forEach((die, i) => {
+                            if (this.diceAnim.onlyIndex !== null && i !== this.diceAnim.onlyIndex) return;
                             die.rotation.x += (this.rng() - 0.35) * 0.6;
                             die.rotation.y += (this.rng() - 0.5) * 0.6;
                             die.rotation.z += (this.rng() - 0.5) * 0.6;
                             die.position.y = 0.75 + Math.abs(Math.sin(now * 0.03)) * 0.22;
-                        }
+                        });
                     }
                 } else {
-                    this.snapDice(this.diceAnim.values);
+                    this.snapDice(this.diceAnim.values, this.diceAnim.onlySide, this.diceAnim.onlyIndex);
                     this.diceAnim = null;
                 }
             }
@@ -568,16 +578,18 @@ export class GluckGame {
             return;
         }
         const token = this.token;
+        const dieIndex = this.selectedDie;
         this.busy = true;
         this.updateControls();
-        this.state = playerReroll(state, this.selectedDie, this.rng);
+        this.state = playerReroll(state, dieIndex, this.rng);
         this.selectedDie = null;
-        this.animateDice(this.state.dice, "player");
+        this.syncChips();
+        this.animateDice(this.state.dice, "player", dieIndex);
+        this.setMessage("選択したサイコロを振り直しています…");
         this.playTone(760, 0.06, 0.1);
         await pacer(620);
         if (this.destroyed || token !== this.token) return;
         this.busy = false;
-        this.syncChips();
         this.syncHUD("相手が振り直しを考えています…");
         void this.finishRound(token);
     }
@@ -599,12 +611,11 @@ export class GluckGame {
         await pacer(620);
         if (this.destroyed || token !== this.token || !this.state) return;
         if (this.state.phase === "rerollCom") {
-            const before = this.state.dice.com ? [...this.state.dice.com] : null;
             this.state = comRerollDecision(this.state, this.difficultyId, this.rng);
-            const after = this.state.dice.com;
-            const changed = before && after && before.some((v, i) => v !== after[i]);
-            if (changed) {
-                this.animateDice(this.state.dice, "com");
+            const comRerollIndex = this.state.lastReroll ? this.state.lastReroll.com : null;
+            if (comRerollIndex !== null) {
+                this.syncChips();
+                this.animateDice(this.state.dice, "com", comRerollIndex);
                 this.playTone(700, 0.06, 0.09);
                 await pacer(620);
                 if (this.destroyed || token !== this.token) return;

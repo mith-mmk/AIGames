@@ -28,6 +28,7 @@ export function createGame(variantId) {
         paid: { player: 0, com: 0 },
         ante: 0,
         dice: { player: null, com: null },
+        lastReroll: { player: null, com: null },
         phase: "bet",
         winner: 0,
         round: 1,
@@ -46,6 +47,7 @@ function cloneState(state) {
             player: state.dice.player ? [...state.dice.player] : null,
             com: state.dice.com ? [...state.dice.com] : null
         },
+        lastReroll: state.lastReroll ? { ...state.lastReroll } : { player: null, com: null },
         phase: state.phase,
         winner: state.winner,
         round: state.round,
@@ -95,6 +97,7 @@ export function startRound(state, ante) {
     next.stacks.com -= capped;
     next.paid = { player: capped, com: capped };
     next.pot = capped * 2;
+    next.lastReroll = { player: null, com: null };
     next.phase = "rolling";
     return next;
 }
@@ -117,11 +120,13 @@ function applyRerollTo(next, side, dieIndex, rng) {
     next.paid[side] += next.ante;
     next.pot += next.ante;
     next.dice[side][dieIndex] = rollDie(rng);
+    next.lastReroll[side] = dieIndex;
 }
 
 export function playerReroll(state, dieIndex, rng) {
     if (state.phase !== "rerollPlayer") throw new Error("Not the player's reroll decision");
     const next = cloneState(state);
+    next.lastReroll.player = null;
     if (dieIndex !== null && dieIndex !== undefined) {
         if (!Number.isInteger(dieIndex) || dieIndex < 0 || dieIndex > 2) {
             throw new RangeError("Die index must be 0, 1, or 2");
@@ -163,6 +168,7 @@ export function comRerollDecision(state, difficultyId, rng) {
     if (state.phase !== "rerollCom") throw new Error("Not the COM reroll decision");
     const level = difficultyById(difficultyId);
     const next = cloneState(state);
+    next.lastReroll.com = null;
     const affordable = canAffordReroll(next, "com");
     let chooseIndex = null;
     if (affordable) {
@@ -230,6 +236,7 @@ export function settleRound(state) {
     next.paid = { player: 0, com: 0 };
     next.ante = 0;
     next.dice = { player: null, com: null };
+    next.lastReroll = { player: null, com: null };
     next.phase = next.winner ? "done" : "bet";
     next.round += 1;
     return next;
