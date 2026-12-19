@@ -143,7 +143,7 @@ export class Acedrex4Game {
         this.scene.add(base);
 
         this.boardTop = new THREE.Mesh(
-            new THREE.PlaneGeometry(boardSide - 0.5, boardSide - 0.5),
+            new THREE.PlaneGeometry(SIZE * CELL, SIZE * CELL),
             new THREE.MeshStandardMaterial({ map: this.makeBoardTexture(), roughness: 0.85 })
         );
         this.boardTop.rotation.x = -Math.PI / 2;
@@ -418,9 +418,11 @@ export class Acedrex4Game {
         for (let p = 1; p <= 4; p += 1) {
             if (state.alive[p - 1]) aliveNames.push(PLAYER_NAMES[p]);
         }
-        const turnLabel = state.winner
-            ? (state.winner === this.humanSide ? "あなたの勝利です" : PLAYER_NAMES[state.winner] + "の勝利です")
-            : (state.turn === this.humanSide ? "あなたの番です" : PLAYER_NAMES[state.turn] + "の番です");
+        const turnLabel = state.winner === -1
+            ? "引き分けです"
+            : state.winner
+                ? (state.winner === this.humanSide ? "あなたの勝利です" : PLAYER_NAMES[state.winner] + "の勝利です")
+                : (state.turn === this.humanSide ? "あなたの番です" : PLAYER_NAMES[state.turn] + "の番です");
         setText(ui.statusText, "残存軍勢：" + aliveNames.join(" / ") + "｜" + turnLabel);
         if (message) setText(ui.gameMessage, message);
     }
@@ -639,7 +641,7 @@ export class Acedrex4Game {
                 return;
             }
             const elimNote = this.noteEliminations(this.state);
-            const turnMsg = this.state.turn === this.humanSeat ? "あなたの番です。" : PLAYER_NAMES[this.state.turn] + "の番です。";
+            const turnMsg = this.state.turn === this.humanSide ? "あなたの番です。" : PLAYER_NAMES[this.state.turn] + "の番です。";
             this.syncHUD(elimNote || turnMsg);
             await pacer(350);
         }

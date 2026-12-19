@@ -375,7 +375,7 @@ function progressionTypes(a, b, c) {
 }
 
 // Glory victory: three consecutive aligned pieces entirely inside the
-// opponent's half, at least one of them friendly, whose values form an
+// opponent's half, at least two of them friendly, whose values form an
 // arithmetic, geometric, or harmonic progression.
 function checkGloryWin(state, player) {
     const inEnemyHalf = (piece) => (player === 1 ? piece.y >= 8 : piece.y <= 7);
@@ -384,7 +384,7 @@ function checkGloryWin(state, player) {
         for (let x = 0; x < BOARD_W; x += 1) {
             for (let y = 0; y < BOARD_H; y += 1) {
                 const values = [];
-                let hasFriendly = false;
+                let friendlyCount = 0;
                 let complete = true;
                 for (let step = 0; step < 3; step += 1) {
                     const piece = pieceAt(state, x + dir.dx * step, y + dir.dy * step);
@@ -392,10 +392,10 @@ function checkGloryWin(state, player) {
                         complete = false;
                         break;
                     }
-                    if (piece.owner === player) hasFriendly = true;
+                    if (piece.owner === player) friendlyCount += 1;
                     values.push(piece.value);
                 }
-                if (complete && hasFriendly && progressionTypes(values[0], values[1], values[2]).length > 0) {
+                if (complete && friendlyCount >= 2 && progressionTypes(values[0], values[1], values[2]).length > 0) {
                     return true;
                 }
             }

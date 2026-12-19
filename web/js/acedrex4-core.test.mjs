@@ -138,6 +138,28 @@ test("threefold repetition ends in a draw", () => {
     assert.equal(state.winner, -1);
 });
 
+test("swapping king and knight does not trigger false repetition", () => {
+    let state = emptyState("ferz");
+    put(state, "king", 1, 0, 0);
+    put(state, "knight", 1, 1, 0);
+    put(state, "king", 2, 7, 7);
+    state.alive = [true, true, false, false];
+    state.turn = 1;
+    state.history = [];
+    // Repeat moving knight/king swap twice — must NOT collide in signatureOf
+    for (let i = 0; i < 2; i += 1) {
+        state = applyMove(state, { from: indexOf(1, 0), to: indexOf(0, 2) });
+        state = applyMove(state, { from: indexOf(7, 7), to: indexOf(6, 7) });
+        state = applyMove(state, { from: indexOf(0, 0), to: indexOf(1, 0) });
+        state = applyMove(state, { from: indexOf(6, 7), to: indexOf(7, 7) });
+        state = applyMove(state, { from: indexOf(0, 2), to: indexOf(2, 1) });
+        state = applyMove(state, { from: indexOf(7, 7), to: indexOf(6, 7) });
+        state = applyMove(state, { from: indexOf(2, 1), to: indexOf(0, 0) });
+        state = applyMove(state, { from: indexOf(6, 7), to: indexOf(7, 7) });
+    }
+    assert.equal(state.winner, 0);
+});
+
 test("unknown variant is rejected", () => {
     assert.throws(() => createGame("capablanca"), RangeError);
 });

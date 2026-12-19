@@ -181,6 +181,14 @@ test("threefold repetition is a draw", () => {
     assert.equal(legalMoves(s).length, 0);
 });
 
+test("consecutive dice passes do not trigger spurious repetition draw", () => {
+    let state = createGame("dice");
+    for (let i = 0; i < 6; i += 1) {
+        state = passDiceTurn(state);
+    }
+    assert.equal(state.winner, 0);
+});
+
 test("unknown variant is rejected", () => {
     assert.throws(() => createGame("kurier"), RangeError);
 });

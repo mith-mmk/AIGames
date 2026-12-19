@@ -361,7 +361,7 @@ export class EscaquesGame {
         this.scene.add(this.selectedRing);
         this.destDots = [];
         this.captureDots = [];
-        for (let i = 0; i < 16; i += 1) {
+        for (let i = 0; i < 24; i += 1) {
             const step = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), gold);
             step.visible = false;
             this.scene.add(step);
@@ -461,9 +461,11 @@ export class EscaquesGame {
         for (let p = 1; p <= 4; p += 1) {
             if (state.alive[p - 1]) aliveNames.push(PLAYER_NAMES[p]);
         }
-        const turnLabel = state.winner
-            ? (state.winner === this.humanSide ? "あなたの勝利です" : PLAYER_NAMES[state.winner] + "の勝利です")
-            : (state.turn === this.humanSide ? "あなたの番です" : PLAYER_NAMES[state.turn] + "の番です");
+        const turnLabel = state.winner === -1
+            ? "引き分けです"
+            : state.winner
+                ? (state.winner === this.humanSide ? "あなたの勝利です" : PLAYER_NAMES[state.winner] + "の勝利です")
+                : (state.turn === this.humanSide ? "あなたの番です" : PLAYER_NAMES[state.turn] + "の番です");
         setText(ui.statusText, "残存軍勢：" + aliveNames.join(" / ") + "｜" + turnLabel);
         if (message) setText(ui.gameMessage, message);
     }
@@ -678,7 +680,8 @@ export class EscaquesGame {
                 return;
             }
             const elimNote = this.noteEliminations(this.state);
-            this.syncHUD(elimNote || "あなたの番です。");
+            const turnMsg = this.state.turn === this.humanSide ? "あなたの番です。" : PLAYER_NAMES[this.state.turn] + "の番です。";
+            this.syncHUD(elimNote || turnMsg);
             await pacer(350);
         }
     }

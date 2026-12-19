@@ -331,8 +331,7 @@ export function passDiceTurn(state) {
     next.diceType = null;
     next.turn = opponent(next.turn);
     next.quietPlies = (next.quietPlies || 0) + 1;
-    next.history = [...next.history, signatureOf(next)];
-    if (!next.winner && repetitionDraw(next)) next.winner = -1;
+    if (!next.winner && next.quietPlies >= QUIET_LIMIT) next.winner = -1;
     return next;
 }
 

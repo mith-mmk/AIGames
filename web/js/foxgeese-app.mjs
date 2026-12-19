@@ -19,7 +19,7 @@ const PLANE = 7.4;
 
 function worldOf(index) {
     const [gx, gy] = FOX_POINTS[index];
-    return { x: (gx - 3) * STEP, z: (3 - gy) * STEP };
+    return { x: (gx - 3) * STEP, z: (gy - 3) * STEP };
 }
 
 function pacer(ms) {
@@ -183,7 +183,7 @@ export class FoxGeeseGame {
         ctx.fillRect(0, 0, 1024, 1024);
         const toPx = (gx, gy) => [
             512 + (gx - 3) * STEP * (1024 / PLANE),
-            512 + (3 - gy) * STEP * (1024 / PLANE)
+            512 + (gy - 3) * STEP * (1024 / PLANE)
         ];
         const outline = [[2, 0], [4, 0], [4, 2], [6, 2], [6, 4], [4, 4], [4, 6], [2, 6], [2, 4], [0, 4], [0, 2], [2, 2]];
         ctx.beginPath();
@@ -306,7 +306,7 @@ export class FoxGeeseGame {
         this.scene.add(this.selectedRing);
         this.destDots = [];
         this.captureDots = [];
-        for (let i = 0; i < 10; i += 1) {
+        for (let i = 0; i < 33; i += 1) {
             const step = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), gold);
             step.visible = false;
             this.scene.add(step);
@@ -384,16 +384,20 @@ export class FoxGeeseGame {
         const moves = legalMoves(state).filter((m) => m.from === this.selected);
         let stepIndex = 0;
         let jumpIndex = 0;
+        const seenCapture = new Set();
+        const seenStep = new Set();
         for (const move of moves) {
             const dest = worldOf(move.to);
             if ((move.captures && move.captures.length > 0)) {
-                if (jumpIndex >= this.captureDots.length) continue;
+                if (seenCapture.has(move.to) || jumpIndex >= this.captureDots.length) continue;
+                seenCapture.add(move.to);
                 const dot = this.captureDots[jumpIndex];
                 jumpIndex += 1;
                 dot.position.set(dest.x, 0.32, dest.z);
                 dot.visible = true;
             } else {
-                if (stepIndex >= this.destDots.length) continue;
+                if (seenStep.has(move.to) || stepIndex >= this.destDots.length) continue;
+                seenStep.add(move.to);
                 const dot = this.destDots[stepIndex];
                 stepIndex += 1;
                 dot.position.set(dest.x, 0.3, dest.z);
@@ -407,9 +411,11 @@ export class FoxGeeseGame {
         const state = this.state;
         if (!state) return;
         const geese = countGeese(state.board);
-        const turnLabel = state.winner
-            ? (state.winner === this.humanSide ? "あなたの勝利" : "相手の勝利")
-            : (state.turn === this.humanSide ? "あなたの番です" : "相手の番です");
+        const turnLabel = state.winner === -1
+            ? "引き分け"
+            : state.winner
+                ? (state.winner === this.humanSide ? "あなたの勝利" : "相手の勝利")
+                : (state.turn === this.humanSide ? "あなたの番です" : "相手の番です");
         setText(ui.statusText, "雁 " + geese + "羽｜" + turnLabel);
         if (message) setText(ui.gameMessage, message);
     }
@@ -558,13 +564,22 @@ export class FoxGeeseGame {
         this.ensureAudio();
         const mine = this.humanSide === "fox" ? index === state.fox : state.board[index] === 1;
         if (mine) {
+            if (this.selected === index) {
+                const loopMoves = legalMoves(state)
+                    .filter((m) => m.from === index && m.to === index && m.captures && m.captures.length > 0)
+                    .sort((a, b) => (b.captures?.length || 0) - (a.captures?.length || 0));
+                if (loopMoves[0]) {
+                    this.commitMove(loopMoves[0]);
+                    return;
+                }
+            }
             const hasMove = legalMoves(state).some((m) => m.from === index);
             this.selected = hasMove ? index : null;
             this.syncHighlights();
             if (hasMove) this.playTone(520, 0.06, 0.08);
             return;
         }
-        if (this.selected !== null && state.board[index] === 0) {
+        if (this.selected !== null) {
             const matching = legalMoves(state)
                 .filter((m) => m.from === this.selected && m.to === index)
                 .sort((a, b) => (b.captures?.length || 0) - (a.captures?.length || 0));

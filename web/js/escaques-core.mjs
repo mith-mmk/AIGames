@@ -76,7 +76,7 @@ export function createGame(variantId) {
 
 function signatureOf(state) {
     let sig = state.turn + "|" + state.alive.map((a) => (a ? "1" : "0")).join("") + "|";
-    for (const p of state.board) sig += p ? p.player + p.type[0] : ".";
+    for (const p of state.board) sig += p ? p.player + (p.type === "knight" ? "n" : p.type[0]) : ".";
     return sig;
 }
 
@@ -146,16 +146,25 @@ function slideRadial(board, ring, sector, player, moves) {
 }
 
 function slideDiagonal(board, ring, sector, player, moves) {
+    const from = indexOf(ring, sector);
+    const seen = new Set();
     for (const dr of [1, -1]) {
         for (const ds of [1, -1]) {
             let r = ring + dr;
             let s = sector + ds;
             while (inRing(r)) {
-                const target = board[indexOf(r, s)];
+                const to = indexOf(r, s);
+                const target = board[to];
                 if (!target) {
-                    moves.push({ from: indexOf(ring, sector), to: indexOf(r, s) });
+                    if (!seen.has(to)) {
+                        seen.add(to);
+                        moves.push({ from, to });
+                    }
                 } else {
-                    if (target.player !== player) moves.push({ from: indexOf(ring, sector), to: indexOf(r, s) });
+                    if (target.player !== player && !seen.has(to)) {
+                        seen.add(to);
+                        moves.push({ from, to });
+                    }
                     break;
                 }
                 r += dr;

@@ -449,7 +449,7 @@ export class GrandeAcedrexGame {
         this.scene.add(this.checkRing);
         this.destDots = [];
         this.captureDots = [];
-        for (let i = 0; i < 48; i += 1) {
+        for (let i = 0; i < 64; i += 1) {
             const step = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), gold);
             step.visible = false;
             this.scene.add(step);

@@ -151,6 +151,38 @@ test("threefold repetition ends in a draw", () => {
     assert.equal(state.winner, -1);
 });
 
+test("bishop-mode queen does not emit duplicate diagonal moves", () => {
+    const state = emptyState("bishop");
+    put(state, "queen", 1, 0, 0);
+    put(state, "king", 1, 7, 0);
+    put(state, "king", 2, 7, 6);
+    state.alive = [true, true, false, false];
+    state.turn = 1;
+    const moves = legalMovesFor(state, 1).filter((m) => m.from === indexOf(0, 0));
+    const keys = moves.map((m) => m.from + "->" + m.to);
+    assert.equal(new Set(keys).size, keys.length);
+});
+
+test("swapping king and knight does not trigger false repetition", () => {
+    let state = emptyState("ferz");
+    put(state, "king", 1, 0, 0);
+    put(state, "knight", 1, 0, 1);
+    put(state, "king", 2, 7, 6);
+    state.alive = [true, true, false, false];
+    state.turn = 1;
+    state.history = [];
+    // Move knight away, king to (0,1), knight back to (0,0) — swapped position must differ from start
+    state = applyMove(state, { from: indexOf(0, 1), to: indexOf(2, 2) });
+    state = applyMove(state, { from: indexOf(7, 6), to: indexOf(7, 7) });
+    state = applyMove(state, { from: indexOf(0, 0), to: indexOf(0, 1) });
+    state = applyMove(state, { from: indexOf(7, 7), to: indexOf(7, 6) });
+    state = applyMove(state, { from: indexOf(2, 2), to: indexOf(0, 0) });
+    state = applyMove(state, { from: indexOf(7, 6), to: indexOf(7, 7) });
+    // Now turn 1 with king at (0,1), knight at (0,0) — check it differs from history[0]
+    assert.equal(state.winner, 0);
+    assert.equal(new Set(state.history).size, state.history.length);
+});
+
 test("unknown variant is rejected", () => {
     assert.throws(() => createGame("astrolabe"), RangeError);
 });

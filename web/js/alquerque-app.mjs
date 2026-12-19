@@ -299,7 +299,7 @@ export class AlquerqueGame {
         this.scene.add(this.selectedRing);
         this.destDots = [];
         this.captureDots = [];
-        for (let i = 0; i < 12; i += 1) {
+        for (let i = 0; i < 25; i += 1) {
             const step = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), gold);
             step.visible = false;
             this.scene.add(step);
@@ -377,16 +377,20 @@ export class AlquerqueGame {
         const moves = legalMoves(state).filter((m) => m.from === this.selected);
         let stepIndex = 0;
         let jumpIndex = 0;
+        const seenCapture = new Set();
+        const seenStep = new Set();
         for (const move of moves) {
             const dest = worldOf(move.to);
             if (move.captured.length > 0) {
-                if (jumpIndex >= this.captureDots.length) continue;
+                if (seenCapture.has(move.to) || jumpIndex >= this.captureDots.length) continue;
+                seenCapture.add(move.to);
                 const dot = this.captureDots[jumpIndex];
                 jumpIndex += 1;
                 dot.position.set(dest.x, 0.32, dest.z);
                 dot.visible = true;
             } else {
-                if (stepIndex >= this.destDots.length) continue;
+                if (seenStep.has(move.to) || stepIndex >= this.destDots.length) continue;
+                seenStep.add(move.to);
                 const dot = this.destDots[stepIndex];
                 stepIndex += 1;
                 dot.position.set(dest.x, 0.3, dest.z);
@@ -554,6 +558,15 @@ export class AlquerqueGame {
         if (!state || state.winner || state.turn !== this.humanSide) return;
         this.ensureAudio();
         if (state.board[index] === this.humanSide) {
+            if (this.selected === index) {
+                const loopMoves = legalMoves(state)
+                    .filter((m) => m.from === index && m.to === index && m.captured.length > 0)
+                    .sort((a, b) => b.captured.length - a.captured.length);
+                if (loopMoves[0]) {
+                    this.commitMove(loopMoves[0]);
+                    return;
+                }
+            }
             this.selected = index;
             this.syncHighlights();
             this.playTone(520, 0.06, 0.08);
@@ -563,8 +576,11 @@ export class AlquerqueGame {
             }
             return;
         }
-        if (this.selected !== null && state.board[index] === 0) {
-            const move = legalMoves(state).find((m) => m.from === this.selected && m.to === index);
+        if (this.selected !== null) {
+            const matching = legalMoves(state)
+                .filter((m) => m.from === this.selected && m.to === index)
+                .sort((a, b) => b.captured.length - a.captured.length);
+            const move = matching[0];
             if (move) {
                 this.commitMove(move);
                 return;

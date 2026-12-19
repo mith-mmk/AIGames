@@ -78,7 +78,7 @@ export function createGame(variantId) {
 
 function signatureOf(state) {
     let sig = state.turn + "|" + state.alive.map((a) => (a ? "1" : "0")).join("") + "|";
-    for (const p of state.board) sig += p ? p.player + p.type[0] : ".";
+    for (const p of state.board) sig += p ? p.player + (p.type === "knight" ? "n" : p.type[0]) : ".";
     return sig;
 }
 

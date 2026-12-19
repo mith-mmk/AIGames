@@ -455,6 +455,21 @@ test("historical mode: meeting a pyramid layer peels it, meeting the base collap
     assert.equal(n2.winner, 1); // deBonis >= 61
 });
 
+test("glory victory requires at least two friendly pieces in enemy territory", () => {
+    const state = bareState("beginner");
+    // Black's untouched starting progression in Black territory (y >= 8): 3, 5, 7
+    addPiece(state, "round", 3, 2, 1, 12);
+    addPiece(state, "round", 5, 2, 2, 12);
+    addPiece(state, "round", 7, 2, 3, 12);
+    // White converts only the 5 (round meets diagonally from (1,11) to (2,12)) -> 1 friendly, 2 enemy
+    addPiece(state, "round", 5, 1, 1, 11);
+    state.turn = 1;
+    const cap = legalActions(state).find((a) => a.kind === "capture" && a.method === "meeting");
+    assert.ok(cap);
+    const next = applyAction(state, cap);
+    assert.equal(next.winner, 0, "converting 1 enemy piece in an untouched progression must not win immediately");
+});
+
 test("unknown variant is rejected", () => {
     assert.throws(() => createGame("numerology"), RangeError);
 });

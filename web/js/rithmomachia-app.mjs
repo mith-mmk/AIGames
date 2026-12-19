@@ -435,7 +435,7 @@ export class RithmomachiaGame {
         this.selectedRing.visible = false;
         this.scene.add(this.selectedRing);
         this.destDots = [];
-        for (let i = 0; i < 12; i += 1) {
+        for (let i = 0; i < 32; i += 1) {
             const dot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), gold);
             dot.visible = false;
             this.scene.add(dot);

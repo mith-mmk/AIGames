@@ -458,7 +458,7 @@ export class MorrisGame {
         const comSide = 3 - this.humanSide;
         const humanCount = countPieces(state.board, this.humanSide);
         const comCount = countPieces(state.board, comSide);
-        const phase = state.hand[this.humanSide - 1] > 0 ? "配置" : (humanCount === 3 ? "飛び" : "移動");
+        const phase = state.hand[this.humanSide - 1] > 0 ? "配置" : (state.variant.flying && humanCount === 3 ? "飛び" : "移動");
         setText(ui.statusText,
             "盤上 あなた " + humanCount + " / 相手 " + comCount +
             "｜手駒 あなた " + state.hand[this.humanSide - 1] + " / 相手 " + state.hand[comSide - 1] +
