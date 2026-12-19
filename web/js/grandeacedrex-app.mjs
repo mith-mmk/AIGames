@@ -21,6 +21,17 @@ const TYPE_LABELS = {
     king: "王", anqa: "アンカ", unicorn: "ユニコーン", rook: "ルーク",
     lion: "ライオン", cockatrice: "コカトリス", giraffe: "ジラフ", pawn: "ポーン"
 };
+const TYPE_DESCRIPTIONS = {
+    king: "全方向1マス（初手のみ2マス跳躍可）",
+    anqa: "斜め1歩のあと縦横へ滑走",
+    unicorn: "ナイト跳びのあと斜めへ滑走",
+    lion: "縦横3マスまたは(3,1)へ跳躍",
+    giraffe: "(3,2)へ長距離跳躍",
+    cockatrice: "斜めへ何マスでも滑走",
+    rook: "縦横へ何マスでも滑走",
+    pawn: "前進1歩・斜め前へ獲り（最終段で昇格）"
+};
+const DEFAULT_PIECE_INFO = "盤上の駒にカーソルを合わせるかクリックすると、駒の名前と動きが表示されます。";
 
 function pacer(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -41,14 +52,14 @@ function cellWorld(index) {
 }
 
 const PROFILES = {
-    pawn: [[0, 0], [0.26, 0], [0.27, 0.07], [0.19, 0.14], [0.21, 0.22], [0.14, 0.3], [0.16, 0.36], [0.0, 0.42]],
-    rook: [[0, 0], [0.3, 0], [0.31, 0.09], [0.25, 0.18], [0.27, 0.5], [0.31, 0.58], [0.31, 0.68], [0.0, 0.68]],
-    cockatrice: [[0, 0], [0.28, 0], [0.29, 0.08], [0.21, 0.16], [0.24, 0.4], [0.18, 0.62], [0.2, 0.78], [0.07, 0.98], [0.0, 1.06]],
-    giraffe: [[0, 0], [0.27, 0], [0.28, 0.08], [0.2, 0.16], [0.22, 0.45], [0.13, 0.62], [0.15, 0.85], [0.1, 1.02], [0.0, 1.1]],
-    lion: [[0, 0], [0.3, 0], [0.31, 0.09], [0.23, 0.18], [0.26, 0.42], [0.2, 0.58], [0.24, 0.72], [0.13, 0.84], [0.0, 0.9]],
-    unicorn: [[0, 0], [0.28, 0], [0.29, 0.08], [0.21, 0.16], [0.24, 0.42], [0.18, 0.6], [0.2, 0.76], [0.09, 0.94], [0.0, 1.0]],
-    anqa: [[0, 0], [0.28, 0], [0.29, 0.08], [0.21, 0.16], [0.24, 0.4], [0.18, 0.58], [0.2, 0.72], [0.1, 0.88], [0.0, 0.96]],
-    king: [[0, 0], [0.32, 0], [0.33, 0.1], [0.25, 0.2], [0.28, 0.55], [0.21, 0.78], [0.24, 0.95], [0.14, 1.12], [0.0, 1.18]]
+    pawn: [[0, 0], [0.26, 0], [0.27, 0.06], [0.18, 0.12], [0.19, 0.2], [0.11, 0.28], [0.12, 0.36], [0.0, 0.36]],
+    rook: [[0, 0], [0.3, 0], [0.31, 0.08], [0.24, 0.17], [0.25, 0.52], [0.29, 0.6], [0.29, 0.68], [0.0, 0.68]],
+    cockatrice: [[0, 0], [0.29, 0], [0.3, 0.08], [0.22, 0.16], [0.25, 0.38], [0.19, 0.52], [0.14, 0.58], [0.0, 0.58]],
+    giraffe: [[0, 0], [0.27, 0], [0.28, 0.07], [0.2, 0.15], [0.21, 0.34], [0.15, 0.44], [0.11, 0.46], [0.0, 0.46]],
+    lion: [[0, 0], [0.31, 0], [0.32, 0.08], [0.24, 0.17], [0.27, 0.38], [0.22, 0.54], [0.17, 0.62], [0.0, 0.62]],
+    unicorn: [[0, 0], [0.29, 0], [0.3, 0.08], [0.22, 0.15], [0.24, 0.34], [0.19, 0.46], [0.14, 0.5], [0.0, 0.5]],
+    anqa: [[0, 0], [0.29, 0], [0.3, 0.08], [0.22, 0.16], [0.25, 0.4], [0.2, 0.6], [0.14, 0.72], [0.0, 0.72]],
+    king: [[0, 0], [0.33, 0], [0.34, 0.09], [0.26, 0.19], [0.29, 0.5], [0.23, 0.76], [0.21, 0.94], [0.19, 0.98], [0.0, 0.98]]
 };
 
 export class GrandeAcedrexGame {
@@ -68,8 +79,11 @@ export class GrandeAcedrexGame {
         this.rng = createRng(606060);
         this.geometryCache = new Map();
         this.materials = {};
+        this.goldMaterial = null;
+        this.crimsonMaterial = null;
         this.pieceGroup = null;
         this.selected = null;
+        this.hoveredCell = null;
         this.destDots = [];
         this.captureDots = [];
         this.selectedRing = null;
@@ -77,7 +91,7 @@ export class GrandeAcedrexGame {
         this.boardTop = null;
         this.diceMesh = null;
         this.diceAnim = null;
-        this.cam = { azimuth: 0, elevation: 0.9, distance: 14.5 };
+        this.cam = { azimuth: 0, elevation: 0.8, distance: 15.8 };
         this.dragging = false;
         this.dragMoved = false;
         this.lastX = 0;
@@ -131,6 +145,9 @@ export class GrandeAcedrexGame {
         const candle = new THREE.PointLight(0xffb45e, 20, 26, 1.8);
         candle.position.set(-5, 3.4, 4);
         this.scene.add(candle);
+        const rim = new THREE.DirectionalLight(0xffdfba, 0.85);
+        rim.position.set(-6, 9, -8);
+        this.scene.add(rim);
 
         const table = new THREE.Mesh(
             new THREE.PlaneGeometry(60, 60),
@@ -173,10 +190,13 @@ export class GrandeAcedrexGame {
         this.diceMesh.visible = false;
         this.scene.add(this.diceMesh);
 
-        this.materials[1] = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.55 });
-        this.materials[2] = new THREE.MeshStandardMaterial({ color: 0x3d2413, roughness: 0.6 });
+        this.materials[1] = new THREE.MeshStandardMaterial({ color: 0xf0e4c8, roughness: 0.45, metalness: 0.05 });
+        this.materials[2] = new THREE.MeshStandardMaterial({ color: 0x4b2d1b, roughness: 0.42, metalness: 0.1 });
         this.goldMaterial = new THREE.MeshStandardMaterial({
-            color: 0xb8860b, roughness: 0.3, metalness: 0.85
+            color: 0xd4a438, roughness: 0.28, metalness: 0.78
+        });
+        this.crimsonMaterial = new THREE.MeshStandardMaterial({
+            color: 0xb03024, roughness: 0.42, metalness: 0.15
         });
 
         this.buildHighlights();
@@ -252,54 +272,159 @@ export class GrandeAcedrexGame {
         return texture;
     }
 
-    geometryFor(type) {
-        let geometry = this.geometryCache.get(type);
+    baseAzimuth() {
+        return this.humanSide === 2 ? Math.PI : 0;
+    }
+
+    cachedGeo(key, factory) {
+        let geometry = this.geometryCache.get(key);
         if (geometry) return geometry;
-        const THREE = this.THREE;
-        const points = PROFILES[type].map(([x, y]) => new THREE.Vector2(x, y));
-        geometry = new THREE.LatheGeometry(points, 26);
-        this.geometryCache.set(type, geometry);
+        geometry = factory(this.THREE);
+        this.geometryCache.set(key, geometry);
         return geometry;
+    }
+
+    geometryFor(type) {
+        return this.cachedGeo("lathe:" + type, (THREE) => {
+            const points = PROFILES[type].map(([x, y]) => new THREE.Vector2(x, y));
+            return new THREE.LatheGeometry(points, 24);
+        });
+    }
+
+    addPart(parent, key, factory, material, x, y, z, rx = 0, ry = 0, rz = 0) {
+        const mesh = new this.THREE.Mesh(this.cachedGeo(key, factory), material);
+        mesh.position.set(x, y, z);
+        if (rx || ry || rz) mesh.rotation.set(rx, ry, rz);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        parent.add(mesh);
+        return mesh;
     }
 
     makePieceMesh(type, player) {
         const THREE = this.THREE;
         const group = new THREE.Group();
-        const body = new THREE.Mesh(this.geometryFor(type), this.materials[player]);
+        const mat = this.materials[player];
+        const gold = this.goldMaterial;
+        const crimson = this.crimsonMaterial;
+        const body = new THREE.Mesh(this.geometryFor(type), mat);
         body.castShadow = true;
         body.receiveShadow = true;
         group.add(body);
-        const trim = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.024, 8, 28), this.goldMaterial);
-        trim.rotation.x = Math.PI / 2;
-        trim.position.y = 0.09;
-        group.add(trim);
-        if (type === "king") {
-            const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.34, 0.07), this.goldMaterial);
-            crossV.position.y = 1.32;
-            const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.07), this.goldMaterial);
-            crossH.position.y = 1.36;
-            group.add(crossV);
-            group.add(crossH);
+
+        const baseRadius = type === "pawn" ? 0.245 : type === "king" ? 0.315 : type === "lion" ? 0.295 : type === "rook" ? 0.285 : type === "giraffe" ? 0.26 : 0.278;
+        this.addPart(
+            group,
+            "trim:" + baseRadius,
+            (T) => new T.TorusGeometry(baseRadius, 0.022, 8, 24),
+            gold,
+            0, 0.06, 0, Math.PI / 2, 0, 0
+        );
+
+        if (type === "pawn") {
+            this.addPart(group, "pawn:neck", (T) => new T.TorusGeometry(0.11, 0.018, 8, 18), gold, 0, 0.33, 0, Math.PI / 2);
+            this.addPart(group, "pawn:head", (T) => new T.SphereGeometry(0.145, 16, 12), mat, 0, 0.44, 0);
         } else if (type === "rook") {
+            this.addPart(group, "rook:collar", (T) => new T.TorusGeometry(0.285, 0.022, 8, 22), gold, 0, 0.63, 0, Math.PI / 2);
             for (let i = 0; i < 4; i += 1) {
-                const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.11, 0.13), this.materials[player]);
                 const angle = (i / 4) * Math.PI * 2 + Math.PI / 4;
-                tooth.position.set(Math.cos(angle) * 0.24, 0.73, Math.sin(angle) * 0.24);
-                tooth.castShadow = true;
-                group.add(tooth);
+                this.addPart(
+                    group,
+                    "rook:tooth",
+                    (T) => new T.BoxGeometry(0.15, 0.14, 0.15),
+                    mat,
+                    Math.cos(angle) * 0.215, 0.74, Math.sin(angle) * 0.215,
+                    0, -angle, 0
+                );
             }
-        } else if (type === "unicorn" || type === "anqa") {
-            const horn = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 12), this.goldMaterial);
-            horn.position.set(0.13, type === "unicorn" ? 1.12 : 1.0, 0);
-            horn.rotation.z = type === "unicorn" ? -0.35 : -0.9;
-            horn.castShadow = true;
-            group.add(horn);
-        } else if (type === "lion" || type === "giraffe" || type === "cockatrice") {
-            const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), this.goldMaterial);
-            const topY = type === "giraffe" ? 1.14 : type === "lion" ? 0.94 : 1.1;
-            ball.position.y = topY;
-            ball.castShadow = true;
-            group.add(ball);
+        } else if (type === "king") {
+            this.addPart(group, "king:crown", (T) => new T.CylinderGeometry(0.25, 0.19, 0.14, 16), gold, 0, 1.03, 0);
+            for (let i = 0; i < 6; i += 1) {
+                const angle = (i / 6) * Math.PI * 2;
+                this.addPart(
+                    group,
+                    "king:tip",
+                    (T) => new T.SphereGeometry(0.042, 10, 8),
+                    gold,
+                    Math.cos(angle) * 0.23, 1.11, Math.sin(angle) * 0.23
+                );
+            }
+            this.addPart(group, "king:crossV", (T) => new T.BoxGeometry(0.08, 0.34, 0.08), gold, 0, 1.26, 0);
+            this.addPart(group, "king:crossH", (T) => new T.BoxGeometry(0.26, 0.08, 0.08), gold, 0, 1.31, 0);
+        } else if (type === "anqa") {
+            for (const side of [-1, 1]) {
+                const wing = new THREE.Group();
+                wing.position.set(side * 0.14, 0.52, 0.03);
+                wing.rotation.z = side * 0.42;
+                wing.rotation.y = side * 0.2;
+                this.addPart(wing, "anqa:wingPanel", (T) => new T.BoxGeometry(0.36, 0.2, 0.055), mat, side * 0.14, 0.08, 0);
+                this.addPart(wing, "anqa:wingOuter", (T) => new T.BoxGeometry(0.2, 0.14, 0.048), mat, side * 0.25, 0.16, 0.01, 0, 0, side * 0.22);
+                this.addPart(wing, "anqa:wingEdge", (T) => new T.BoxGeometry(0.4, 0.052, 0.068), gold, side * 0.16, 0.18, 0, 0, 0, side * 0.12);
+                group.add(wing);
+            }
+            this.addPart(group, "anqa:head", (T) => new T.SphereGeometry(0.13, 14, 12), mat, 0, 0.84, -0.05);
+            this.addPart(group, "anqa:beak", (T) => new T.ConeGeometry(0.055, 0.22, 8), gold, 0, 0.83, -0.2, -Math.PI / 2 - 0.18, 0, 0);
+            this.addPart(group, "anqa:crest", (T) => new T.ConeGeometry(0.048, 0.18, 8), gold, 0, 0.99, 0.02, 0.45, 0, 0);
+        } else if (type === "unicorn") {
+            const sculpt = new THREE.Group();
+            sculpt.rotation.y = 0.55;
+            this.addPart(sculpt, "uni:collar", (T) => new T.TorusGeometry(0.145, 0.02, 8, 18), gold, 0, 0.48, 0, Math.PI / 2);
+            this.addPart(sculpt, "uni:neck", (T) => new T.BoxGeometry(0.17, 0.4, 0.23), mat, 0, 0.66, -0.02, -0.12, 0, 0);
+            this.addPart(sculpt, "uni:snout", (T) => new T.BoxGeometry(0.14, 0.15, 0.3), mat, 0, 0.84, -0.14, 0.25, 0, 0);
+            this.addPart(sculpt, "uni:mane", (T) => new T.BoxGeometry(0.06, 0.34, 0.085), gold, 0, 0.72, 0.11, -0.12, 0, 0);
+            for (const side of [-1, 1]) {
+                this.addPart(sculpt, "uni:ear", (T) => new T.ConeGeometry(0.036, 0.12, 6), mat, side * 0.055, 0.96, -0.04, 0.12, 0, -side * 0.12);
+            }
+            this.addPart(sculpt, "uni:horn", (T) => new T.ConeGeometry(0.068, 0.56, 12), gold, 0, 1.09, -0.2, -0.52, 0, 0);
+            group.add(sculpt);
+        } else if (type === "lion") {
+            const mane = new THREE.Group();
+            mane.position.set(0, 0.78, -0.01);
+            mane.rotation.x = -0.22;
+            this.addPart(mane, "lion:maneRing", (T) => new T.TorusGeometry(0.23, 0.055, 10, 20), gold, 0, 0, 0);
+            for (let i = 0; i < 10; i += 1) {
+                const angle = (i / 10) * Math.PI * 2;
+                this.addPart(
+                    mane,
+                    "lion:spike",
+                    (T) => new T.ConeGeometry(0.062, 0.16, 6),
+                    gold,
+                    Math.cos(angle) * 0.265, Math.sin(angle) * 0.265, 0,
+                    0, 0, angle - Math.PI / 2
+                );
+            }
+            group.add(mane);
+            this.addPart(group, "lion:head", (T) => new T.SphereGeometry(0.16, 16, 12), mat, 0, 0.78, -0.04);
+            this.addPart(group, "lion:snout", (T) => new T.BoxGeometry(0.13, 0.1, 0.12), mat, 0, 0.74, -0.18);
+            for (const side of [-1, 1]) {
+                this.addPart(group, "lion:ear", (T) => new T.ConeGeometry(0.046, 0.1, 6), mat, side * 0.11, 0.94, -0.02, 0, 0, -side * 0.25);
+            }
+        } else if (type === "giraffe") {
+            const sculpt = new THREE.Group();
+            sculpt.rotation.y = 0.55;
+            this.addPart(sculpt, "gir:collar", (T) => new T.TorusGeometry(0.125, 0.022, 8, 16), gold, 0, 0.45, 0, Math.PI / 2);
+            this.addPart(sculpt, "gir:neck", (T) => new T.CylinderGeometry(0.075, 0.12, 0.76, 14), mat, 0, 0.82, -0.04, -0.12, 0, 0);
+            this.addPart(sculpt, "gir:band1", (T) => new T.TorusGeometry(0.105, 0.02, 8, 16), gold, 0, 0.68, -0.025, Math.PI / 2 - 0.12, 0, 0);
+            this.addPart(sculpt, "gir:band2", (T) => new T.TorusGeometry(0.09, 0.018, 8, 16), gold, 0, 0.92, -0.055, Math.PI / 2 - 0.12, 0, 0);
+            this.addPart(sculpt, "gir:head", (T) => new T.BoxGeometry(0.11, 0.11, 0.24), mat, 0, 1.18, -0.15, 0.12, 0, 0);
+            for (const side of [-1, 1]) {
+                this.addPart(sculpt, "gir:stalk", (T) => new T.CylinderGeometry(0.02, 0.02, 0.14, 8), gold, side * 0.046, 1.29, -0.09, 0.1, 0, -side * 0.22);
+                this.addPart(sculpt, "gir:knob", (T) => new T.SphereGeometry(0.042, 10, 8), gold, side * 0.062, 1.36, -0.08);
+            }
+            group.add(sculpt);
+        } else if (type === "cockatrice") {
+            const sculpt = new THREE.Group();
+            sculpt.rotation.y = -0.55;
+            this.addPart(sculpt, "cock:neck", (T) => new T.CylinderGeometry(0.095, 0.135, 0.24, 12), mat, 0, 0.64, -0.03, 0.18, 0, 0);
+            this.addPart(sculpt, "cock:head", (T) => new T.SphereGeometry(0.14, 14, 12), mat, 0, 0.74, -0.06);
+            this.addPart(sculpt, "cock:comb1", (T) => new T.SphereGeometry(0.062, 10, 8), crimson, 0, 0.9, -0.12);
+            this.addPart(sculpt, "cock:comb2", (T) => new T.SphereGeometry(0.072, 10, 8), crimson, 0, 0.95, -0.03);
+            this.addPart(sculpt, "cock:comb3", (T) => new T.SphereGeometry(0.06, 10, 8), crimson, 0, 0.91, 0.06);
+            this.addPart(sculpt, "cock:wattle", (T) => new T.SphereGeometry(0.045, 8, 8), crimson, 0, 0.66, -0.16);
+            this.addPart(sculpt, "cock:beak", (T) => new T.ConeGeometry(0.05, 0.2, 8), gold, 0, 0.73, -0.22, -Math.PI / 2 - 0.1, 0, 0);
+            this.addPart(sculpt, "cock:tail", (T) => new T.TorusGeometry(0.14, 0.04, 8, 16, Math.PI * 1.35), gold, 0, 0.52, 0.2, 0, Math.PI / 2, -0.6);
+            this.addPart(sculpt, "cock:tailTip", (T) => new T.ConeGeometry(0.048, 0.14, 8), gold, 0, 0.62, 0.3, -0.9, 0, 0);
+            group.add(sculpt);
         }
         return group;
     }
@@ -340,9 +465,13 @@ export class GrandeAcedrexGame {
         this.comToken += 1;
         this.variantId = variantId;
         this.selected = null;
+        this.hoveredCell = null;
+        this.cam.azimuth = this.baseAzimuth();
+        this.applyCamera();
         this.state = createGame(this.variantId);
         this.syncPieces();
         this.syncHighlights();
+        this.syncPieceInfo(null);
         this.syncHUD(this.humanSide === 2
             ? "新しい対局を開始しました。相手が先手です。"
             : "新しい対局を開始しました。あなたの番です。");
@@ -375,6 +504,7 @@ export class GrandeAcedrexGame {
             const mesh = this.makePieceMesh(piece.type, piece.player);
             const { x, z } = cellWorld(index);
             mesh.position.set(x, 0.03, z);
+            if (piece.player === 2) mesh.rotation.y = Math.PI;
             mesh.traverse((child) => { child.userData.cell = index; });
             group.add(mesh);
         });
@@ -459,6 +589,40 @@ export class GrandeAcedrexGame {
 
     animateDice() {
         this.diceAnim = { until: performance.now() + 520 };
+    }
+
+    syncPieceInfo(piece) {
+        const active = piece || (this.selected !== null && this.state ? this.state.board[this.selected] : null);
+        if (this.ui.pieceInfo) {
+            if (active) {
+                const sideLabel = active.player === 1 ? "先手（白）" : "後手（黒）";
+                setText(this.ui.pieceInfo, sideLabel + "「" + TYPE_LABELS[active.type] + "」：" + TYPE_DESCRIPTIONS[active.type]);
+            } else {
+                setText(this.ui.pieceInfo, DEFAULT_PIECE_INFO);
+            }
+        }
+        if (this.ui.pieceLegend) {
+            const activeType = active ? active.type : "";
+            const items = this.ui.pieceLegend.querySelectorAll("[data-piece]");
+            for (const item of items) {
+                item.classList.toggle("is-active", item.dataset.piece === activeType);
+            }
+        }
+    }
+
+    handleHover(event) {
+        if (!this.THREE || !this.state) return;
+        const index = this.pickCell(event);
+        if (index === this.hoveredCell) return;
+        this.hoveredCell = index;
+        const piece = index !== null ? this.state.board[index] : null;
+        this.syncPieceInfo(piece);
+    }
+
+    handlePointerLeave() {
+        if (this.hoveredCell === null) return;
+        this.hoveredCell = null;
+        this.syncPieceInfo(null);
     }
 
     setMessage(text) {
@@ -552,14 +716,18 @@ export class GrandeAcedrexGame {
     }
 
     handlePointerMove(event) {
-        if (!this.dragging) return;
+        if (!this.dragging) {
+            this.handleHover(event);
+            return;
+        }
         const dx = event.clientX - this.lastX;
         const dy = event.clientY - this.lastY;
         this.lastX = event.clientX;
         this.lastY = event.clientY;
         if (Math.abs(dx) + Math.abs(dy) > 2) this.dragMoved = true;
         if (!this.dragMoved) return;
-        this.cam.azimuth = clamp(this.cam.azimuth - dx * 0.004, -0.95, 0.95);
+        const base = this.baseAzimuth();
+        this.cam.azimuth = clamp(this.cam.azimuth - dx * 0.004, base - 0.95, base + 0.95);
         this.cam.elevation = clamp(this.cam.elevation + dy * 0.003, 0.42, 1.3);
         this.applyCamera();
     }
@@ -625,8 +793,13 @@ export class GrandeAcedrexGame {
         if (piece && piece.player === this.humanSide) {
             this.selected = moves.some((m) => m.from === index) ? index : null;
             this.syncHighlights();
-            if (this.selected !== null) this.playTone(540, 0.06, 0.08);
-            else this.setMessage("その駒は動かせません。");
+            this.syncPieceInfo(piece);
+            if (this.selected !== null) {
+                this.playTone(540, 0.06, 0.08);
+                this.setMessage("「" + TYPE_LABELS[piece.type] + "」を選択：" + TYPE_DESCRIPTIONS[piece.type]);
+            } else {
+                this.setMessage("「" + TYPE_LABELS[piece.type] + "」は今動かせません。");
+            }
             return;
         }
         if (this.selected !== null) {
@@ -638,6 +811,11 @@ export class GrandeAcedrexGame {
             this.setMessage("そのマスへは移動できません。");
             return;
         }
+        if (piece) {
+            this.syncPieceInfo(piece);
+            this.setMessage("相手の「" + TYPE_LABELS[piece.type] + "」：" + TYPE_DESCRIPTIONS[piece.type]);
+            return;
+        }
         this.setMessage("自分の駒をクリックして選んでください。");
     }
 
@@ -647,6 +825,7 @@ export class GrandeAcedrexGame {
         this.selected = null;
         this.syncPieces();
         this.syncHighlights();
+        this.syncPieceInfo(null);
         if (captured) this.playTone(170, 0.18, 0.16);
         else this.playTone(420, 0.07, 0.1);
         if (this.state.winner) {
@@ -766,6 +945,7 @@ function bindGrandeEvents(game) {
     listen(game.container, "pointerdown", (event) => game.handlePointerDown(event));
     listen(game.container, "pointermove", (event) => game.handlePointerMove(event));
     listen(game.container, "pointerup", (event) => game.handlePointerUp(event));
+    listen(game.container, "pointerleave", () => game.handlePointerLeave());
     listen(game.container, "wheel", (event) => game.handleWheel(event));
 }
 
@@ -777,7 +957,9 @@ const ui = {
     restartButton: document.getElementById("restartButton"),
     diceButton: document.getElementById("diceButton"),
     gameMessage: document.getElementById("gameMessage"),
-    statusText: document.getElementById("statusText")
+    statusText: document.getElementById("statusText"),
+    pieceInfo: document.getElementById("pieceInfo"),
+    pieceLegend: document.getElementById("pieceLegend")
 };
 
 if (ui.container) {
