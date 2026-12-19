@@ -35,6 +35,7 @@ export function createGame(variantId, rng) {
         stock: [],
         trumpSuit: null,
         trick: [],
+        lastTrick: [],
         leader: 0,
         turn: 0,
         handPoints: [0, 0, 0, 0],
@@ -64,6 +65,7 @@ export function dealHand(state, rng) {
         stock,
         trumpSuit: state.variant.trump ? stock[0].suit : null,
         trick: [],
+        lastTrick: [],
         leader: (state.round - 1) % 4,
         turn: (state.round - 1) % 4,
         handPoints: [0, 0, 0, 0],
@@ -83,6 +85,7 @@ function cloneState(state) {
         stock: [...state.stock],
         trumpSuit: state.trumpSuit,
         trick: state.trick.map((entry) => ({ ...entry })),
+        lastTrick: state.lastTrick ? state.lastTrick.map((entry) => ({ ...entry })) : [],
         leader: state.leader,
         turn: state.turn,
         handPoints: [...state.handPoints],
@@ -127,6 +130,7 @@ export function applyPlay(state, cardId) {
     const at = hand.findIndex((card) => card.id === cardId);
     if (at < 0) throw new RangeError("Card not in current player's hand: " + cardId);
     const [card] = hand.splice(at, 1);
+    if (next.trick.length === 0) next.lastTrick = [];
     next.trick.push({ player: next.turn, card });
     if (next.trick.length < 4) {
         next.turn = (next.turn + 1) % 4;
@@ -137,6 +141,7 @@ export function applyPlay(state, cardId) {
     let points = 0;
     for (const entry of next.trick) points += cardPoints(entry.card);
     next.handPoints[winner] += points;
+    next.lastTrick = next.trick.map((entry) => ({ ...entry }));
     next.trick = [];
     next.tricksPlayed += 1;
     next.leader = winner;

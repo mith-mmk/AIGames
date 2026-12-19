@@ -58,6 +58,7 @@ export class TarocchiGame {
         this.trickMeshes = [];
         this.talonMeshes = [];
         this.selectedTalonId = null;
+        this.showingLastTrick = false;
         this.cam = { azimuth: 0, baseAzimuth: 0, elevation: 0.95, distance: 15 };
         this.dragging = false;
         this.dragMoved = false;
@@ -82,9 +83,8 @@ export class TarocchiGame {
     async init() {
         const THREE = await loadThree();
         this.THREE = THREE;
-        this.state = createGame(this.variantId, this.rng);
         this.buildScene();
-        this.afterDeal();
+        this.reset(this.variantId);
         this.startLoop();
     }
 
@@ -321,9 +321,12 @@ export class TarocchiGame {
                 });
             });
         }
+        const trickToShow = state.trick.length > 0
+            ? state.trick
+            : (this.showingLastTrick && state.lastTrick ? state.lastTrick : []);
         this.trickMeshes.forEach((mesh, seat) => {
-            const entry = state.trick.find((e) => e.player === seat);
-            if (entry && state.phase === "play") {
+            const entry = trickToShow.find((e) => e.player === seat);
+            if (entry && (state.phase === "play" || this.showingLastTrick)) {
                 const pose = this.trickSlotPose(seat);
                 mesh.position.set(pose.x, 0.07, pose.z);
                 mesh.rotation.set(0, pose.rotY, 0);
@@ -334,11 +337,23 @@ export class TarocchiGame {
             }
         });
         const showTalon = state.phase === "talon";
+        const talonAngle = this.seatAngle(this.humanSeat);
+        const talonDirX = Math.cos(talonAngle);
+        const talonDirZ = Math.sin(talonAngle);
+        const talonTanX = -talonDirZ;
+        const talonTanZ = talonDirX;
+        const talonTotal = state.talon.length;
         this.talonMeshes.forEach((mesh, i) => {
-            if (showTalon && i < state.talon.length) {
+            if (showTalon && i < talonTotal) {
                 const card = state.talon[i];
-                mesh.position.set(-1.1 + i * 1.15, this.selectedTalonId === card.id ? 0.22 : 0.06, -3.4);
-                mesh.rotation.set(0, 0.12 * (i - 1), 0);
+                const offset = (i - (talonTotal - 1) / 2) * 1.1;
+                const radius = 0.95;
+                mesh.position.set(
+                    talonDirX * radius - talonTanX * offset,
+                    this.selectedTalonId === card.id ? 0.22 : 0.07,
+                    talonDirZ * radius - talonTanZ * offset
+                );
+                mesh.rotation.set(0, Math.PI / 2 - talonAngle + 0.06 * (i - (talonTotal - 1) / 2), 0);
                 this.setCardFace(mesh, state.dealer === this.humanSeat ? card : null);
                 mesh.visible = true;
                 mesh.traverse((child) => { child.userData.talonId = card.id; });
@@ -389,8 +404,12 @@ export class TarocchiGame {
     reset(variantId) {
         this.token += 1;
         this.variantId = variantId;
+        this.showingLastTrick = false;
         this.state = createGame(this.variantId, this.rng);
-        if (this.humanSeat >= this.state.players) this.humanSeat = 0;
+        if (this.humanSeat >= this.state.players) {
+            this.humanSeat = 0;
+            if (this.ui.sideSelect) this.ui.sideSelect.value = "0";
+        }
         this.cam.baseAzimuth = Math.PI / 2 - this.seatAngle(this.humanSeat);
         this.cam.azimuth = this.cam.baseAzimuth;
         this.applyCamera();
@@ -548,7 +567,7 @@ export class TarocchiGame {
                         this.state = talonSwap(this.state, this.selectedTalonId, handHit.userData.cardId);
                         this.selectedTalonId = null;
                         this.playTone(900, 0.06, 0.08);
-                        this.syncAll("交換しました。続けて交換するか「決定」を押してください。");
+                        this.syncAll("交換しました。続けて交換するか「塔の交換を終える」を押してください。");
                     } catch (error) {
                         this.setMessage("交換できません: " + error.message);
                     }
@@ -594,16 +613,30 @@ export class TarocchiGame {
     afterPlay(before) {
         const state = this.state;
         if (state.phase === "handEnd") {
+            this.showingLastTrick = true;
             this.syncAll(this.handEndMessage());
             if (state.winner !== -2) this.finishMatch();
             return;
         }
         if (state.trick.length === 0 && before.trick.length === state.players - 1) {
+            this.showingLastTrick = true;
             this.syncAll("トリックは" + this.seatLabel(state.leader) + "が取りました。" +
                 (state.turn === this.humanSeat ? "あなたの番です。" : ""));
-            if (state.turn !== this.humanSeat) void this.runCom(this.token, 650);
+            if (state.turn !== this.humanSeat) {
+                void this.runCom(this.token, 760);
+            } else {
+                const token = this.token;
+                pacer(760).then(() => {
+                    if (this.destroyed || token !== this.token || !this.showingLastTrick) return;
+                    if (this.state.trick.length === 0 && this.state.phase === "play") {
+                        this.showingLastTrick = false;
+                        this.syncAll(null);
+                    }
+                });
+            }
             return;
         }
+        this.showingLastTrick = false;
         this.syncAll(state.turn === this.humanSeat ? "あなたの番です。" : null);
         if (state.turn !== this.humanSeat) void this.runCom(this.token, 600);
     }
@@ -624,17 +657,20 @@ export class TarocchiGame {
 
     finishMatch() {
         const state = this.state;
+        const summary = this.handEndMessage();
         if (state.winner >= 0) {
             const youWon = state.winner === this.humanSeat;
             this.playTone(youWon ? 880 : 220, 0.22, 0.13);
-            this.setMessage("対局終了！" + (youWon ? "あなたの勝利です。" : this.seatLabel(state.winner) + "の勝利です。"));
+            this.setMessage(summary + " 対局終了！" + (youWon ? "あなたの勝利です。" : this.seatLabel(state.winner) + "の勝利です。"));
         } else {
-            this.setMessage("対局終了！同点の引き分けです。");
+            this.setMessage(summary + " 対局終了！同点の引き分けです。");
         }
     }
 
     async runCom(token, delayMs) {
         await pacer(delayMs || 620);
+        if (this.destroyed || token !== this.token) return;
+        this.showingLastTrick = false;
         while (!this.destroyed && token === this.token && this.state && this.state.phase === "play" && this.state.turn !== this.humanSeat) {
             const cardId = chooseAiPlay(this.state, this.difficultyId, this.rng);
             if (!cardId) break;
@@ -642,16 +678,21 @@ export class TarocchiGame {
             this.state = applyPlay(this.state, cardId);
             this.playTone(600, 0.05, 0.06);
             if (this.state.phase === "handEnd") {
+                this.showingLastTrick = true;
                 this.syncAll(this.handEndMessage());
                 if (this.state.winner !== -2) this.finishMatch();
                 return;
             }
             const trickDone = before.trick.length === this.state.players - 1 && this.state.trick.length === 0;
             if (trickDone) {
+                this.showingLastTrick = true;
                 this.syncAll("トリックは" + this.seatLabel(this.state.leader) + "が取りました。" +
                     (this.state.turn === this.humanSeat ? "あなたの番です。" : ""));
                 await pacer(760);
+                if (this.destroyed || token !== this.token) return;
+                this.showingLastTrick = false;
             } else {
+                this.showingLastTrick = false;
                 this.syncAll(null);
                 await pacer(520);
             }
@@ -665,6 +706,7 @@ export class TarocchiGame {
         const state = this.state;
         if (!state || state.phase !== "handEnd" || state.winner !== -2) return;
         this.ensureAudio();
+        this.showingLastTrick = false;
         this.state = nextHand(state, this.rng);
         this.afterDeal();
     }

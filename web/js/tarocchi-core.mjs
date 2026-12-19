@@ -42,6 +42,7 @@ export function createGame(variantId, rng) {
         leader: 1 % variant.players,
         turn: 1 % variant.players,
         trick: [],
+        lastTrick: [],
         handPoints: new Array(variant.players).fill(0),
         matchScores: new Array(variant.players).fill(0),
         tricksWon: new Array(variant.players).fill(0),
@@ -76,6 +77,7 @@ export function dealHand(state, rng) {
         leader: (dealer + 1) % variant.players,
         turn: (dealer + 1) % variant.players,
         trick: [],
+        lastTrick: [],
         handPoints: new Array(variant.players).fill(0),
         matchScores: [...state.matchScores],
         tricksWon: new Array(variant.players).fill(0),
@@ -97,6 +99,7 @@ function cloneState(state) {
         leader: state.leader,
         turn: state.turn,
         trick: state.trick.map((entry) => ({ ...entry })),
+        lastTrick: state.lastTrick ? state.lastTrick.map((entry) => ({ ...entry })) : [],
         handPoints: [...state.handPoints],
         matchScores: [...state.matchScores],
         tricksWon: [...state.tricksWon],
@@ -216,6 +219,7 @@ export function applyPlay(state, cardId) {
     if (at < 0) throw new RangeError("Card not in current player's hand: " + cardId);
     const [card] = hand.splice(at, 1);
     const player = next.turn;
+    if (next.trick.length === 0) next.lastTrick = [];
     next.trick.push({ player, card });
     if (card.kind === "fool") next.foolOwner = player;
     if (next.trick.length < next.players) {
@@ -230,6 +234,7 @@ export function applyPlay(state, cardId) {
     }
     next.handPoints[winner] += points;
     next.tricksWon[winner] += 1;
+    next.lastTrick = next.trick.map((entry) => ({ ...entry }));
     next.trick = [];
     next.leader = winner;
     next.turn = winner;

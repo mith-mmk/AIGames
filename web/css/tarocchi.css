@@ -7,6 +7,7 @@
     margin: 2px 0 8px;
 }
 
-.hud.hidden {
+.hud.hidden,
+.hidden {
     display: none;
 }
