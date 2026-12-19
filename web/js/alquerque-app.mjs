@@ -20,7 +20,7 @@ const STEP_WORLD = PLANE * (PLOT / 1024) / 4;
 function worldOf(index) {
     const gx = index % 5;
     const gy = Math.floor(index / 5);
-    return { x: (gx - 2) * STEP_WORLD, z: (2 - gy) * STEP_WORLD };
+    return { x: (gx - 2) * STEP_WORLD, z: (gy - 2) * STEP_WORLD };
 }
 
 function pacer(ms) {
@@ -401,9 +401,11 @@ export class AlquerqueGame {
         if (!state) return;
         const mine = countPieces(state.board, this.humanSide);
         const theirs = countPieces(state.board, 3 - this.humanSide);
-        const turnLabel = state.winner
-            ? (state.winner === this.humanSide ? "あなたの勝利〇" : "相手の勝利×")
-            : (state.turn === this.humanSide ? "あなたの番です" : "相手の番です");
+        const turnLabel = state.winner === -1
+            ? "引き分け"
+            : state.winner
+                ? (state.winner === this.humanSide ? "あなたの勝利〇" : "相手の勝利×")
+                : (state.turn === this.humanSide ? "あなたの番です" : "相手の番です");
         setText(ui.statusText, "駒数 あなた " + mine + " / 相手 " + theirs + "｜" + turnLabel);
         if (message) setText(ui.gameMessage, message);
     }
