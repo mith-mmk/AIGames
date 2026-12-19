@@ -75,6 +75,8 @@ export class GrandeAcedrexGame {
         this.selectedRing = null;
         this.checkRing = null;
         this.boardTop = null;
+        this.diceMesh = null;
+        this.diceAnim = null;
         this.cam = { azimuth: 0, elevation: 0.9, distance: 14.5 };
         this.dragging = false;
         this.dragMoved = false;
@@ -157,6 +159,19 @@ export class GrandeAcedrexGame {
         this.boardTop.position.y = 0.015;
         this.boardTop.receiveShadow = true;
         this.scene.add(this.boardTop);
+
+        const dieGeo = new THREE.OctahedronGeometry(0.62, 0);
+        const dieMat = new THREE.MeshStandardMaterial({ color: 0xecdcb2, roughness: 0.4, metalness: 0.15 });
+        this.diceMesh = new THREE.Mesh(dieGeo, dieMat);
+        const dieEdges = new THREE.LineSegments(
+            new THREE.EdgesGeometry(dieGeo),
+            new THREE.LineBasicMaterial({ color: 0x8a6a1c })
+        );
+        this.diceMesh.add(dieEdges);
+        this.diceMesh.position.set(-boardSide / 2 - 1.25, 0.62, 0);
+        this.diceMesh.castShadow = true;
+        this.diceMesh.visible = false;
+        this.scene.add(this.diceMesh);
 
         this.materials[1] = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.55 });
         this.materials[2] = new THREE.MeshStandardMaterial({ color: 0x3d2413, roughness: 0.6 });
@@ -433,12 +448,17 @@ export class GrandeAcedrexGame {
 
     updateControls() {
         const ui = this.ui;
-        if (!ui.diceButton) return;
         const state = this.state;
+        if (this.diceMesh) this.diceMesh.visible = !!(state && state.variant.dice);
+        if (!ui.diceButton) return;
         const show = !!state && state.variant.dice && !state.winner &&
             state.turn === this.humanSide && !state.diceType && !this.busy;
         ui.diceButton.disabled = !show;
         ui.diceButton.classList.toggle("hidden", !state || !state.variant.dice);
+    }
+
+    animateDice() {
+        this.diceAnim = { until: performance.now() + 520 };
     }
 
     setMessage(text) {
@@ -479,6 +499,18 @@ export class GrandeAcedrexGame {
     startLoop() {
         const tick = () => {
             if (this.destroyed) return;
+            if (this.diceAnim && this.diceMesh) {
+                const remain = this.diceAnim.until - performance.now();
+                if (remain > 0) {
+                    const t = remain / 520;
+                    this.diceMesh.rotation.x += 0.28;
+                    this.diceMesh.rotation.y += 0.34;
+                    this.diceMesh.position.y = 0.62 + Math.sin(t * Math.PI) * 0.9;
+                } else {
+                    this.diceMesh.position.y = 0.62;
+                    this.diceAnim = null;
+                }
+            }
             this.renderer.render(this.scene, this.camera);
             this.rafId = requestAnimationFrame(tick);
         };
@@ -537,6 +569,17 @@ export class GrandeAcedrexGame {
         this.dragging = false;
         this.dragMoved = false;
         if (wasDrag || !this.THREE) return;
+        if (this.diceMesh && this.diceMesh.visible) {
+            const THREE = this.THREE;
+            const rect = this.renderer.domElement.getBoundingClientRect();
+            const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            const ny = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+            this.raycaster.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
+            if (this.raycaster.intersectObject(this.diceMesh, false).length > 0) {
+                void this.handleDiceRoll();
+                return;
+            }
+        }
         const index = this.pickCell(event);
         if (index !== null) this.handleCellPick(index);
     }
@@ -636,6 +679,7 @@ export class GrandeAcedrexGame {
         if (!state || state.winner || state.turn !== this.humanSide || state.diceType || this.busy) return;
         this.ensureAudio();
         this.state = rollDiceType(state, this.rng);
+        this.animateDice();
         this.playTone(760, 0.08, 0.1);
         const label = TYPE_LABELS[this.state.diceType] || this.state.diceType;
         if (legalMoves(this.state).length === 0) {
@@ -663,6 +707,7 @@ export class GrandeAcedrexGame {
         while (!this.destroyed && token === this.comToken && this.state && !this.state.winner && this.state.turn !== this.humanSide) {
             if (this.state.variant.dice && !this.state.diceType) {
                 this.state = rollDiceType(this.state, this.rng);
+                this.animateDice();
                 this.syncHUD("相手のサイコロは「" + (TYPE_LABELS[this.state.diceType] || this.state.diceType) + "」…");
                 await pacer(600);
                 if (this.destroyed || token !== this.comToken) return;

@@ -514,10 +514,18 @@ export class GluckGame {
         this.raycaster.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
         const hits = this.raycaster.intersectObjects(this.diceMeshes.player, false);
         if (hits.length > 0) {
-            this.selectedDie = hits[0].object.userData.dieIndex;
+            const clickedIndex = hits[0].object.userData.dieIndex;
+            if (this.selectedDie === clickedIndex && canAffordReroll(state, "player")) {
+                void this.handlePlayerReroll();
+                return;
+            }
+            this.selectedDie = clickedIndex;
             this.playTone(700, 0.06, 0.1);
             this.syncSelectionRing();
             this.updateControls();
+            if (canAffordReroll(state, "player")) {
+                this.setMessage("もう一度このサイコロをクリックするか、ボタンで振り直せます。");
+            }
         }
     }
 

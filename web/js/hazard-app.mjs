@@ -25,6 +25,7 @@ export class HazardGame {
         this.renderer = null;
         this.scene = null;
         this.camera = null;
+        this.raycaster = null;
         this.state = null;
         this.variantId = (ui.variantSelect && ui.variantSelect.value) || "traditional";
         this.difficultyId = (ui.difficultySelect && ui.difficultySelect.value) || "medium";
@@ -71,6 +72,7 @@ export class HazardGame {
         this.scene.background = new THREE.Color(0x241a10);
         this.scene.fog = new THREE.FogExp2(0x241a10, 0.01);
         this.camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 120);
+        this.raycaster = new THREE.Raycaster();
 
         this.scene.add(new THREE.AmbientLight(0xffe2b8, 0.55));
         this.scene.add(new THREE.HemisphereLight(0xffe6b8, 0x3a2a1a, 0.5));
@@ -465,9 +467,23 @@ export class HazardGame {
         this.applyCamera();
     }
 
-    handlePointerUp() {
+    handlePointerUp(event) {
+        const wasDrag = this.dragMoved;
         this.dragging = false;
         this.dragMoved = false;
+        if (wasDrag || !this.THREE || !this.raycaster || this.diceMeshes.length === 0) return;
+        const THREE = this.THREE;
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        const ny = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+        this.raycaster.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
+        const hits = this.raycaster.intersectObjects(this.diceMeshes, false);
+        if (hits.length === 0) return;
+        const state = this.state;
+        if (state && !state.winner && state.phase === "rolling" && state.caster === "player" && !this.busy) {
+            this.ensureAudio();
+            void this.doThrow(this.token);
+        }
     }
 
     handleWheel(event) {

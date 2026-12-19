@@ -661,6 +661,10 @@ export class TablesGame {
         const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
         const ny = -((event.clientY - rect.top) / rect.height) * 2 + 1;
         this.raycaster.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
+        if (this.diceMeshes.length > 0) {
+            const diceHits = this.raycaster.intersectObjects(this.diceMeshes, false);
+            if (diceHits.length > 0) return { type: "dice" };
+        }
         const visibleDots = this.destDots.filter((d) => d.visible && d.userData.zone);
         if (visibleDots.length > 0) {
             const dotHits = this.raycaster.intersectObjects(visibleDots, false);
@@ -690,6 +694,11 @@ export class TablesGame {
 
     handleZonePick(zone) {
         const state = this.state;
+        if (zone.type === "dice") {
+            if (!state || state.winner || state.turn !== this.humanSide || state.dice || this.busy) return;
+            void this.handleRoll();
+            return;
+        }
         if (!state || state.winner || state.turn !== this.humanSide || !state.dice || this.busy) return;
         const subs = legalSubMoves(state);
         if (zone.type === "bar") {
