@@ -4,6 +4,7 @@
 
 import { loadThree } from "./medieval-three.mjs";
 import { createRng } from "./medieval-util.mjs";
+import { MoveGuide3D } from "./ancient-guide.mjs";
 import {
     applyMove,
     chooseAiMove,
@@ -63,6 +64,9 @@ export class MehenGame {
         this.lionMeshes = { 1: null, 2: null };
         this.stickMeshes = [];
         this.destRings = [];
+        this.guide = null;
+        this.hoveredKey = null;
+        this.basePrompt = "";
         this.diceAnim = null;
         this.busy = false;
         this.comToken = 0;
@@ -236,6 +240,21 @@ export class MehenGame {
             this.destRings.push(r);
         }
 
+        // Golden entry chevron pointing into tail segment 0
+        const p0 = segWorld(0);
+        const p1 = segWorld(1);
+        const startAng = Math.atan2(p1.z - p0.z, p1.x - p0.x);
+        const entryArrow = new THREE.Mesh(
+            new THREE.ConeGeometry(0.18, 0.42, 3),
+            new THREE.MeshStandardMaterial({ color: 0xf4c842, emissive: 0x805a0e, emissiveIntensity: 0.6 })
+        );
+        entryArrow.rotation.x = Math.PI / 2;
+        entryArrow.rotation.z = startAng + Math.PI / 2;
+        entryArrow.scale.set(1, 1, 0.35);
+        entryArrow.position.set(p0.x - Math.cos(startAng) * 0.56, 0.12, p0.z - Math.sin(startAng) * 0.56);
+        this.scene.add(entryArrow);
+
+        this.guide = new MoveGuide3D(THREE, this.scene, 12);
         this.applyCamera();
         this.resizeObserver = new ResizeObserver(() => this.handleResize());
         this.resizeObserver.observe(this.container);
@@ -335,14 +354,46 @@ export class MehenGame {
         }
     }
 
+    pieceWorld(player, kind, pos, index) {
+        if (kind === "lion") {
+            if (pos === -1) return { x: player === 1 ? -4.55 : 4.55, y: 0.0, z: 2.35 };
+            if (pos === LION_ESCAPED) {
+                const pt = segWorld(0);
+                return { x: pt.x - 0.55, y: 0.18, z: pt.z + 0.15 };
+            }
+            const pt = segWorld(pos);
+            return { x: pt.x, y: pos === HEAD ? 0.55 : 0.3, z: pt.z };
+        }
+        if (pos === -1) {
+            let slot = 0;
+            const list = this.state.pawns[player - 1];
+            for (let i = 0; i < index; i += 1) {
+                if (list[i] === -1) slot += 1;
+            }
+            const pt = trayWorld(player, slot);
+            return { x: pt.x, y: 0.05, z: pt.z };
+        }
+        if (pos === HEAD) return { x: 0, y: 0.45, z: 0 };
+        const pt = segWorld(pos);
+        return { x: pt.x, y: 0.32, z: pt.z };
+    }
+
     syncHighlights() {
         for (const r of this.destRings) {
             r.visible = false;
             r.userData.move = null;
         }
+        if (this.guide) this.guide.clearAll();
+        this.hoveredKey = null;
         const s = this.state;
         if (!s || s.winner || s.turn !== this.humanSide || s.roll === null) return;
         const moves = legalMoves(s);
+        if (this.guide) {
+            this.guide.showMovableSources(moves.map((m) => {
+                const pt = this.pieceWorld(this.humanSide, m.kind, m.from, m.index);
+                return { x: pt.x, y: m.from === -1 ? -0.18 : 0.18, z: pt.z };
+            }));
+        }
         moves.forEach((m, i) => {
             if (i >= this.destRings.length) return;
             const ring = this.destRings[i];
@@ -475,7 +526,73 @@ export class MehenGame {
         }
         this.busy = false;
         this.syncHighlights();
-        this.syncHUD("出目は " + this.state.roll + "。動かす駒か光るマスをクリックしてください。");
+        this.basePrompt = "出目は " + this.state.roll + "。駒または光るマスに合わせると行き先が出ます。";
+        this.syncHUD(this.basePrompt);
+    }
+
+    previewLabel(move) {
+        if (move.kind === "lion") {
+            const toStr = move.escaped ? "尾から脱出！" : (move.to + 1) + "節";
+            return "獅子：" + (move.from + 1) + "節 → " + toStr + (move.capture ? "（捕獲！）" : "");
+        }
+        const fromStr = move.from === -1 ? "控え" : (move.from + 1) + "節";
+        const toStr = move.reachedHead ? "蛇頭（ゴール）" : (move.to + 1) + "節";
+        const tags = [];
+        if (move.capture) tags.push("捕獲！");
+        if (isSafeCoil(move.to)) tags.push("安全マス");
+        return "玉：" + fromStr + " → " + toStr + (tags.length ? "（" + tags.join("・") + "）" : "");
+    }
+
+    resolveHoverMove(e) {
+        const s = this.state;
+        if (!s || s.winner || s.turn !== this.humanSide || s.roll === null || this.busy || !this.THREE) return null;
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        this.raycaster.setFromCamera(new this.THREE.Vector2(nx, ny), this.camera);
+        const moves = legalMoves(s);
+        const pickables = [...this.pawnMeshes[this.humanSide]];
+        if (this.lionMeshes[this.humanSide] && this.lionMeshes[this.humanSide].visible) {
+            pickables.push(this.lionMeshes[this.humanSide]);
+        }
+        const hits = this.raycaster.intersectObjects(pickables, true);
+        if (hits.length > 0) {
+            const obj = hits[0].object;
+            return moves.find((m) => m.kind === obj.userData.kind && m.from === obj.userData.pieceFrom) || null;
+        }
+        const ringHits = this.raycaster.intersectObjects(this.destRings.filter((r) => r.visible), false);
+        if (ringHits.length > 0 && ringHits[0].object.userData.move) {
+            return ringHits[0].object.userData.move;
+        }
+        return null;
+    }
+
+    handleHover(e) {
+        if (!this.guide) return;
+        const mv = this.resolveHoverMove(e);
+        const key = mv ? mv.kind + ":" + mv.from + "->" + mv.to : null;
+        if (key === this.hoveredKey) return;
+        this.hoveredKey = key;
+        if (!mv) {
+            this.guide.clearArc();
+            if (this.basePrompt && this.state && this.state.turn === this.humanSide && this.state.roll !== null) {
+                setText(this.ui.gameMessage, this.basePrompt);
+            }
+            return;
+        }
+        const fromPt = this.pieceWorld(this.humanSide, mv.kind, mv.from, mv.index);
+        const toPt = this.pieceWorld(this.humanSide, mv.kind, mv.to, mv.index);
+        this.guide.showArc(fromPt, toPt, { color: mv.capture ? "red" : "gold", arcHeight: 1.35 });
+        setText(this.ui.gameMessage, this.previewLabel(mv));
+    }
+
+    handlePointerLeave() {
+        if (!this.guide || this.hoveredKey === null) return;
+        this.hoveredKey = null;
+        this.guide.clearArc();
+        if (this.basePrompt && this.state && this.state.turn === this.humanSide && this.state.roll !== null) {
+            setText(this.ui.gameMessage, this.basePrompt);
+        }
     }
 
     commitMove(move) {
@@ -593,7 +710,10 @@ export class MehenGame {
     }
 
     handlePointerMove(e) {
-        if (!this.dragging) return;
+        if (!this.dragging) {
+            this.handleHover(e);
+            return;
+        }
         const dx = e.clientX - this.lastX;
         const dy = e.clientY - this.lastY;
         this.lastX = e.clientX;
@@ -657,6 +777,7 @@ export class MehenGame {
     destroy() {
         this.destroyed = true;
         this.comToken += 1;
+        if (this.guide) this.guide.dispose();
         if (this.rafId !== null) cancelAnimationFrame(this.rafId);
         if (this.resizeObserver) this.resizeObserver.disconnect();
         if (this.renderer) this.renderer.dispose();
@@ -674,6 +795,7 @@ function bindMehenEvents(game) {
     on(game.container, "pointerdown", (e) => game.handlePointerDown(e));
     on(game.container, "pointermove", (e) => game.handlePointerMove(e));
     on(game.container, "pointerup", (e) => game.handlePointerUp(e));
+    on(game.container, "pointerleave", () => game.handlePointerLeave());
     on(game.container, "wheel", (e) => game.handleWheel(e));
 }
 

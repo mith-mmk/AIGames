@@ -4,6 +4,7 @@
 
 import { loadThree } from "./medieval-three.mjs";
 import { createRng } from "./medieval-util.mjs";
+import { MoveGuide3D } from "./ancient-guide.mjs";
 import {
     applyMove,
     chooseAiMove,
@@ -77,6 +78,9 @@ export class Hounds58Game {
         this.stickMeshes = [];
         this.destRings = [];
         this.trayPads = {};
+        this.guide = null;
+        this.hoveredKey = null;
+        this.basePrompt = "";
         this.diceAnim = null;
         this.busy = false;
         this.comToken = 0;
@@ -210,6 +214,15 @@ export class Hounds58Game {
                 ctx.strokeStyle = isLadder ? "#e6be4c" : isTrap ? "#c9422e" : isExtra ? "#378f94" : "#704d24";
                 ctx.lineWidth = (isExtra || isLadder || isTrap) ? 6 : 3;
                 ctx.stroke();
+
+                if (s === 0 || s === 9 || s === 19 || s === 28) {
+                    ctx.fillStyle = "#3f2713";
+                    ctx.font = "bold 20px Georgia, serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    const ox = player === 1 ? -32 : 32;
+                    ctx.fillText(String(s + 1), px + ox, py);
+                }
             }
         }
         // Goal hole (30)
@@ -221,6 +234,11 @@ export class Hounds58Game {
         ctx.strokeStyle = "#e7c162";
         ctx.lineWidth = 9;
         ctx.stroke();
+        ctx.fillStyle = "#f4df9a";
+        ctx.font = "bold 24px Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("30", gx, gy + 1);
 
         const tex = new THREE.CanvasTexture(canvas);
         tex.colorSpace = THREE.SRGBColorSpace;
@@ -324,6 +342,7 @@ export class Hounds58Game {
             this.destRings.push(r);
         }
 
+        this.guide = new MoveGuide3D(THREE, this.scene, 8);
         this.applyCamera();
         this.resizeObserver = new ResizeObserver(() => this.handleResize());
         this.resizeObserver.observe(this.container);
@@ -411,14 +430,36 @@ export class Hounds58Game {
         }
     }
 
+    pegWorld(player, pos, idx) {
+        if (pos === -1) {
+            let slot = 0;
+            const list = this.state.pegs[player - 1];
+            for (let i = 0; i < idx; i += 1) {
+                if (list[i] === -1) slot += 1;
+            }
+            const pt = trayWorld(player, slot);
+            return { x: pt.x, y: 0.05, z: pt.z };
+        }
+        const pt = holeWorld(player, pos);
+        return { x: pt.x, y: 0.25, z: pt.z };
+    }
+
     syncHighlights() {
         for (const r of this.destRings) {
             r.visible = false;
             r.userData.move = null;
         }
+        if (this.guide) this.guide.clearAll();
+        this.hoveredKey = null;
         const s = this.state;
         if (!s || s.winner || s.turn !== this.humanSide || s.roll === null) return;
         const moves = legalMoves(s);
+        if (this.guide) {
+            this.guide.showMovableSources(moves.map((m) => {
+                const pt = this.pegWorld(this.humanSide, m.from, m.pegIndex);
+                return { x: pt.x, y: m.from === -1 ? -0.2 : 0.04, z: pt.z };
+            }));
+        }
         moves.forEach((m, i) => {
             if (i >= this.destRings.length) return;
             const ring = this.destRings[i];
@@ -560,7 +601,71 @@ export class Hounds58Game {
         }
         this.busy = false;
         this.syncHighlights();
-        this.syncHUD("出目は " + this.state.roll + "。動かす駒か光る穴をクリックしてください。");
+        this.basePrompt = "出目は " + this.state.roll + "。駒または光る穴に合わせると行き先が出ます。";
+        this.syncHUD(this.basePrompt);
+    }
+
+    previewLabel(move) {
+        const fromStr = move.from === -1 ? "控え" : (move.from + 1) + "番";
+        if (move.ladder) return fromStr + " → " + (move.rawTo + 1) + "番 ➡ 梯子で" + (move.to + 1) + "番" + (move.extra ? "（再ロール）" : "");
+        if (move.trap) return fromStr + " → " + (move.rawTo + 1) + "番 ➡ 落とし穴で" + (move.to + 1) + "番";
+        const tags = [];
+        if (move.goal) tags.push("ゴール！");
+        if (move.extra) tags.push("再ロール");
+        return fromStr + " → " + (move.to + 1) + "番" + (tags.length ? "（" + tags.join("・") + "）" : "");
+    }
+
+    resolveHoverMove(e) {
+        const s = this.state;
+        if (!s || s.winner || s.turn !== this.humanSide || s.roll === null || this.busy || !this.THREE) return null;
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        this.raycaster.setFromCamera(new this.THREE.Vector2(nx, ny), this.camera);
+        const moves = legalMoves(s);
+        const pegHits = this.raycaster.intersectObjects(this.pegMeshes[this.humanSide], true);
+        if (pegHits.length > 0) {
+            const from = pegHits[0].object.userData.pegFrom;
+            return moves.find((m) => m.from === from) || null;
+        }
+        const ringHits = this.raycaster.intersectObjects(this.destRings.filter((r) => r.visible), false);
+        if (ringHits.length > 0 && ringHits[0].object.userData.move) {
+            return ringHits[0].object.userData.move;
+        }
+        const pad = this.trayPads[this.humanSide];
+        if (pad && this.raycaster.intersectObject(pad, false).length > 0) {
+            return moves.find((m) => m.from === -1) || null;
+        }
+        return null;
+    }
+
+    handleHover(e) {
+        if (!this.guide) return;
+        const mv = this.resolveHoverMove(e);
+        const key = mv ? mv.from + "->" + mv.to : null;
+        if (key === this.hoveredKey) return;
+        this.hoveredKey = key;
+        if (!mv) {
+            this.guide.clearArc();
+            if (this.basePrompt && this.state && this.state.turn === this.humanSide && this.state.roll !== null) {
+                setText(this.ui.gameMessage, this.basePrompt);
+            }
+            return;
+        }
+        const fromPt = this.pegWorld(this.humanSide, mv.from, mv.pegIndex);
+        const toPt = this.pegWorld(this.humanSide, mv.to, mv.pegIndex);
+        const viaPt = (mv.ladder || mv.trap) ? this.pegWorld(this.humanSide, mv.rawTo, mv.pegIndex) : null;
+        this.guide.showArc(fromPt, toPt, { color: mv.trap ? "red" : "gold", viaPt, arcHeight: 1.25 });
+        setText(this.ui.gameMessage, this.previewLabel(mv));
+    }
+
+    handlePointerLeave() {
+        if (!this.guide || this.hoveredKey === null) return;
+        this.hoveredKey = null;
+        this.guide.clearArc();
+        if (this.basePrompt && this.state && this.state.turn === this.humanSide && this.state.roll !== null) {
+            setText(this.ui.gameMessage, this.basePrompt);
+        }
     }
 
     commitMove(move) {
@@ -681,7 +786,10 @@ export class Hounds58Game {
     }
 
     handlePointerMove(e) {
-        if (!this.dragging) return;
+        if (!this.dragging) {
+            this.handleHover(e);
+            return;
+        }
         const dx = e.clientX - this.lastX;
         const dy = e.clientY - this.lastY;
         this.lastX = e.clientX;
@@ -745,6 +853,7 @@ export class Hounds58Game {
     destroy() {
         this.destroyed = true;
         this.comToken += 1;
+        if (this.guide) this.guide.dispose();
         if (this.rafId !== null) cancelAnimationFrame(this.rafId);
         if (this.resizeObserver) this.resizeObserver.disconnect();
         if (this.renderer) this.renderer.dispose();
@@ -762,6 +871,7 @@ function bindHounds58Events(game) {
     on(game.container, "pointerdown", (e) => game.handlePointerDown(e));
     on(game.container, "pointermove", (e) => game.handlePointerMove(e));
     on(game.container, "pointerup", (e) => game.handlePointerUp(e));
+    on(game.container, "pointerleave", () => game.handlePointerLeave());
     on(game.container, "wheel", (e) => game.handleWheel(e));
 }
 

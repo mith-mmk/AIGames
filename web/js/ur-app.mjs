@@ -4,6 +4,7 @@
 
 import { loadThree } from "./medieval-three.mjs";
 import { createRng } from "./medieval-util.mjs";
+import { MoveGuide3D } from "./ancient-guide.mjs";
 import {
     applyMove,
     chooseAiMove,
@@ -75,6 +76,9 @@ export class UrGame {
         this.destRings = [];
         this.selectedRing = null;
         this.trayPads = {};
+        this.guide = null;
+        this.hoveredKey = null;
+        this.basePrompt = "";
         this.diceAnim = null;
         this.busy = false;
         this.comToken = 0;
@@ -348,6 +352,27 @@ export class UrGame {
             this.destRings.push(r);
         }
 
+        // Subtle flat golden directional chevrons along the Ur path turns
+        const chevMat = new THREE.MeshStandardMaterial({ color: 0xe8c468, roughness: 0.35, metalness: 0.6 });
+        const chevGeo = new THREE.ConeGeometry(0.11, 0.24, 3);
+        const addChev = (x, z, rotY) => {
+            const c = new THREE.Mesh(chevGeo, chevMat);
+            c.rotation.x = Math.PI / 2;
+            c.rotation.z = rotY;
+            c.scale.set(1, 1, 0.25);
+            c.position.set(x, 0.015, z);
+            this.scene.add(c);
+        };
+        for (const row of [-1, 1]) {
+            const z = row * CELL;
+            addChev(tileWorld(2.5, row).x, z, Math.PI / 2);  // start left
+            addChev(tileWorld(0, row).x, row * CELL * 0.52, row > 0 ? Math.PI : 0); // turn to center
+            addChev(tileWorld(7, row).x, row * CELL * 0.52, row > 0 ? 0 : Math.PI); // turn to finish
+            addChev(tileWorld(6.5, row).x, z, Math.PI / 2);  // finish left
+        }
+        addChev(tileWorld(4.5, 0).x, 0, -Math.PI / 2); // center bridge rightward
+
+        this.guide = new MoveGuide3D(THREE, this.scene, 10);
         this.applyCamera();
         this.resizeObserver = new ResizeObserver(() => this.handleResize());
         this.resizeObserver.observe(this.container);
@@ -415,15 +440,41 @@ export class UrGame {
         }
     }
 
+    stoneWorld(player, pos, idx) {
+        if (pos === -1) {
+            let slot = 0;
+            const list = this.state.stones[player - 1];
+            for (let i = 0; i < idx; i += 1) {
+                if (list[i] === -1) slot += 1;
+            }
+            const pt = trayWorld(player, slot);
+            return { x: pt.x, y: -0.18, z: pt.z };
+        }
+        if (pos === TRACK_LENGTH) {
+            const pt = homeWorld(player, 0);
+            return { x: pt.x, y: -0.26, z: pt.z };
+        }
+        const pt = stepToWorld(player, pos);
+        return { x: pt.x, y: 0.14, z: pt.z };
+    }
+
     syncHighlights() {
         this.selectedRing.visible = false;
         for (const r of this.destRings) {
             r.visible = false;
             r.userData.move = null;
         }
+        if (this.guide) this.guide.clearAll();
+        this.hoveredKey = null;
         const s = this.state;
         if (!s || s.winner || s.turn !== this.humanSide || s.roll === null || s.roll === 0) return;
         const moves = legalMoves(s);
+        if (this.guide) {
+            this.guide.showMovableSources(moves.map((m) => {
+                const pt = this.stoneWorld(this.humanSide, m.from, m.stoneIndex);
+                return { x: pt.x, y: m.from === -1 ? -0.2 : 0.05, z: pt.z };
+            }));
+        }
         if (this.selectedFrom !== null) {
             const matching = moves.filter((m) => m.from === this.selectedFrom);
             if (matching.length > 0) {
@@ -436,7 +487,7 @@ export class UrGame {
                     if (i >= this.destRings.length) return;
                     const ring = this.destRings[i];
                     const pt = m.to === TRACK_LENGTH ? homeWorld(this.humanSide, 0) : stepToWorld(this.humanSide, m.to);
-                    ring.position.set(pt.x, m.to === TRACK_LENGTH ? -0.3 : 0.06, pt.z);
+                    ring.position.set(pt.x, m.to === TRACK_LENGTH ? -0.26 : 0.06, pt.z);
                     ring.material = m.capture ? ring.userData.redMat : ring.userData.goldMat;
                     ring.userData.move = m;
                     ring.visible = true;
@@ -444,12 +495,11 @@ export class UrGame {
                 return;
             }
         }
-        // Highlight all movable stones when none is specifically picked
         moves.forEach((m, i) => {
             if (i >= this.destRings.length) return;
             const ring = this.destRings[i];
             const pt = m.to === TRACK_LENGTH ? homeWorld(this.humanSide, 0) : stepToWorld(this.humanSide, m.to);
-            ring.position.set(pt.x, m.to === TRACK_LENGTH ? -0.3 : 0.06, pt.z);
+            ring.position.set(pt.x, m.to === TRACK_LENGTH ? -0.26 : 0.06, pt.z);
             ring.material = m.capture ? ring.userData.redMat : ring.userData.goldMat;
             ring.userData.move = m;
             ring.visible = true;
@@ -592,7 +642,70 @@ export class UrGame {
         this.busy = false;
         this.selectedFrom = null;
         this.syncHighlights();
-        this.syncHUD("出目は " + this.state.roll + "。動かす駒（または光るマス）をクリックしてください。");
+        this.basePrompt = "出目は " + this.state.roll + "。駒または光るマスに合わせると行き先が出ます。";
+        this.syncHUD(this.basePrompt);
+    }
+
+    previewLabel(move) {
+        const fromStr = move.from === -1 ? "控え" : (move.from + 1) + "歩目";
+        const toStr = move.to === TRACK_LENGTH ? "ゴール" : (move.to + 1) + "歩目";
+        const tags = [];
+        if (move.capture) tags.push("捕獲！");
+        if (move.rosette) tags.push("ロゼット・再ロール");
+        if (move.bearOff) tags.push("上がり！");
+        return fromStr + " → " + toStr + (tags.length ? "（" + tags.join("・") + "）" : "");
+    }
+
+    resolveHoverMove(e) {
+        const s = this.state;
+        if (!s || s.winner || s.turn !== this.humanSide || s.roll === null || this.busy || !this.THREE) return null;
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        this.raycaster.setFromCamera(new this.THREE.Vector2(nx, ny), this.camera);
+        const moves = legalMoves(s);
+        const stoneHits = this.raycaster.intersectObjects(this.stoneMeshes[this.humanSide], true);
+        if (stoneHits.length > 0) {
+            const from = stoneHits[0].object.userData.stoneFrom;
+            return moves.find((m) => m.from === from) || null;
+        }
+        const ringHits = this.raycaster.intersectObjects(this.destRings.filter((r) => r.visible), false);
+        if (ringHits.length > 0 && ringHits[0].object.userData.move) {
+            return ringHits[0].object.userData.move;
+        }
+        const trayPad = this.trayPads[this.humanSide];
+        if (trayPad && this.raycaster.intersectObject(trayPad, false).length > 0) {
+            return moves.find((m) => m.from === -1) || null;
+        }
+        return null;
+    }
+
+    handleHover(e) {
+        if (!this.guide) return;
+        const mv = this.resolveHoverMove(e);
+        const key = mv ? mv.from + "->" + mv.to : null;
+        if (key === this.hoveredKey) return;
+        this.hoveredKey = key;
+        if (!mv) {
+            this.guide.clearArc();
+            if (this.basePrompt && this.state && this.state.turn === this.humanSide && this.state.roll !== null) {
+                setText(this.ui.gameMessage, this.basePrompt);
+            }
+            return;
+        }
+        const fromPt = this.stoneWorld(this.humanSide, mv.from, mv.stoneIndex);
+        const toPt = this.stoneWorld(this.humanSide, mv.to, mv.stoneIndex);
+        this.guide.showArc(fromPt, toPt, { color: mv.capture ? "red" : "gold" });
+        setText(this.ui.gameMessage, this.previewLabel(mv));
+    }
+
+    handlePointerLeave() {
+        if (!this.guide || this.hoveredKey === null) return;
+        this.hoveredKey = null;
+        this.guide.clearArc();
+        if (this.basePrompt && this.state && this.state.turn === this.humanSide && this.state.roll !== null) {
+            setText(this.ui.gameMessage, this.basePrompt);
+        }
     }
 
     commitMove(move) {
@@ -716,7 +829,10 @@ export class UrGame {
     }
 
     handlePointerMove(e) {
-        if (!this.dragging) return;
+        if (!this.dragging) {
+            this.handleHover(e);
+            return;
+        }
         const dx = e.clientX - this.lastX;
         const dy = e.clientY - this.lastY;
         this.lastX = e.clientX;
@@ -786,6 +902,7 @@ export class UrGame {
     destroy() {
         this.destroyed = true;
         this.comToken += 1;
+        if (this.guide) this.guide.dispose();
         if (this.rafId !== null) cancelAnimationFrame(this.rafId);
         if (this.resizeObserver) this.resizeObserver.disconnect();
         if (this.renderer) this.renderer.dispose();
@@ -806,6 +923,7 @@ function bindUrEvents(game) {
     on(game.container, "pointerdown", (e) => game.handlePointerDown(e));
     on(game.container, "pointermove", (e) => game.handlePointerMove(e));
     on(game.container, "pointerup", (e) => game.handlePointerUp(e));
+    on(game.container, "pointerleave", () => game.handlePointerLeave());
     on(game.container, "wheel", (e) => game.handleWheel(e));
 }
 

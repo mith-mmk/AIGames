@@ -4,6 +4,7 @@
 
 import { loadThree } from "./medieval-three.mjs";
 import { createRng } from "./medieval-util.mjs";
+import { MoveGuide3D } from "./ancient-guide.mjs";
 import {
     applyMove,
     BOARD_SIZE,
@@ -64,6 +65,9 @@ export class SenetGame {
         this.piecePools = { 1: [], 2: [] };
         this.stickMeshes = [];
         this.destRings = [];
+        this.guide = null;
+        this.hoveredKey = null;
+        this.basePrompt = "";
         this.diceAnim = null;
         this.busy = false;
         this.comToken = 0;
@@ -141,6 +145,15 @@ export class SenetGame {
             ctx.textAlign = "left";
             ctx.textBaseline = "top";
             ctx.fillText(String(sq + 1), x + 10, y + 8);
+
+            // Subtle S-track direction arrows
+            ctx.fillStyle = sq === HOUSE_WATER ? "rgba(188,234,255,0.65)" : "rgba(42,29,18,0.34)";
+            ctx.font = "bold 20px Georgia, serif";
+            ctx.textAlign = "right";
+            ctx.textBaseline = "bottom";
+            if (sq === 9 || sq === 19) ctx.fillText("↓", x + cw - 10, y + ch - 6);
+            else if (row === 1 && sq < 19) ctx.fillText("←", x + cw - 10, y + ch - 6);
+            else if (row !== 1 && sq < 29) ctx.fillText("→", x + cw - 10, y + ch - 6);
 
             // Hieroglyphic motifs on special houses
             ctx.textAlign = "center";
@@ -269,6 +282,7 @@ export class SenetGame {
             this.destRings.push(r);
         }
 
+        this.guide = new MoveGuide3D(THREE, this.scene, 10);
         this.applyCamera();
         this.resizeObserver = new ResizeObserver(() => this.handleResize());
         this.resizeObserver.observe(this.container);
@@ -342,9 +356,17 @@ export class SenetGame {
             r.visible = false;
             r.userData.move = null;
         }
+        if (this.guide) this.guide.clearAll();
+        this.hoveredKey = null;
         const s = this.state;
         if (!s || s.winner || s.turn !== this.humanSide || s.roll === null) return;
         const moves = legalMoves(s);
+        if (this.guide) {
+            this.guide.showMovableSources(moves.map((m) => {
+                const pt = squareWorld(m.from);
+                return { x: pt.x, y: 0.05, z: pt.z };
+            }));
+        }
         moves.forEach((m, i) => {
             if (i >= this.destRings.length) return;
             const ring = this.destRings[i];
@@ -474,8 +496,82 @@ export class SenetGame {
         }
         this.busy = false;
         this.syncHighlights();
-        const backNote = moves[0].dir === -1 ? "（前進できないため後退のみ）" : "";
-        this.syncHUD("出目は " + this.state.roll + backNote + "。動かす駒か光るマスをクリックしてください。");
+        const backNote = moves[0].dir === -1 ? "（後退のみ）" : "";
+        this.basePrompt = "出目は " + this.state.roll + backNote + "。駒または光るマスに合わせると行き先が出ます。";
+        this.syncHUD(this.basePrompt);
+    }
+
+    previewLabel(move) {
+        const fromStr = (move.from + 1) + "番";
+        if (move.bearOff) return fromStr + " → 盤外へ上がり！";
+        if (move.water) return fromStr + " → 27番（水の家 ➡ 再生の家へ戻される！）";
+        const tags = [];
+        if (move.dir === -1) tags.push("後退");
+        if (move.swap) tags.push("入れ替え！");
+        if (move.to === HOUSE_BEAUTY) tags.push("美の家・安全");
+        if (move.to === HOUSE_REBIRTH) tags.push("再生の家・安全");
+        return fromStr + " → " + (move.to + 1) + "番" + (tags.length ? "（" + tags.join("・") + "）" : "");
+    }
+
+    resolveHoverMove(e) {
+        const s = this.state;
+        if (!s || s.winner || s.turn !== this.humanSide || s.roll === null || this.busy || !this.THREE) return null;
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        this.raycaster.setFromCamera(new this.THREE.Vector2(nx, ny), this.camera);
+        const moves = legalMoves(s);
+        const pieceHits = this.raycaster.intersectObjects(this.piecePools[this.humanSide].filter((m) => m.visible), true);
+        if (pieceHits.length > 0) {
+            const sq = pieceHits[0].object.userData.square;
+            return moves.find((m) => m.from === sq) || null;
+        }
+        const ringHits = this.raycaster.intersectObjects(this.destRings.filter((r) => r.visible), false);
+        if (ringHits.length > 0 && ringHits[0].object.userData.move) {
+            return ringHits[0].object.userData.move;
+        }
+        return null;
+    }
+
+    handleHover(e) {
+        if (!this.guide) return;
+        const mv = this.resolveHoverMove(e);
+        const key = mv ? mv.from + "->" + mv.to : null;
+        if (key === this.hoveredKey) return;
+        this.hoveredKey = key;
+        if (!mv) {
+            this.guide.clearArc();
+            if (this.basePrompt && this.state && this.state.turn === this.humanSide && this.state.roll !== null) {
+                setText(this.ui.gameMessage, this.basePrompt);
+            }
+            return;
+        }
+        const f = squareWorld(mv.from);
+        const fromPt = { x: f.x, y: 0.25, z: f.z };
+        if (mv.water) {
+            const w = squareWorld(HOUSE_WATER);
+            const r = squareWorld(HOUSE_REBIRTH);
+            this.guide.showArc(fromPt, { x: r.x, y: 0.2, z: r.z }, {
+                color: "red",
+                viaPt: { x: w.x, y: 0.22, z: w.z },
+                arcHeight: 1.25
+            });
+        } else {
+            const t = mv.bearOff
+                ? { x: squareWorld(HOUSE_HORUS).x + 0.9, z: squareWorld(HOUSE_HORUS).z }
+                : squareWorld(mv.to);
+            this.guide.showArc(fromPt, { x: t.x, y: 0.2, z: t.z }, { color: mv.swap ? "red" : "gold" });
+        }
+        setText(this.ui.gameMessage, this.previewLabel(mv));
+    }
+
+    handlePointerLeave() {
+        if (!this.guide || this.hoveredKey === null) return;
+        this.hoveredKey = null;
+        this.guide.clearArc();
+        if (this.basePrompt && this.state && this.state.turn === this.humanSide && this.state.roll !== null) {
+            setText(this.ui.gameMessage, this.basePrompt);
+        }
     }
 
     commitMove(move) {
@@ -596,7 +692,10 @@ export class SenetGame {
     }
 
     handlePointerMove(e) {
-        if (!this.dragging) return;
+        if (!this.dragging) {
+            this.handleHover(e);
+            return;
+        }
         const dx = e.clientX - this.lastX;
         const dy = e.clientY - this.lastY;
         this.lastX = e.clientX;
@@ -654,6 +753,7 @@ export class SenetGame {
     destroy() {
         this.destroyed = true;
         this.comToken += 1;
+        if (this.guide) this.guide.dispose();
         if (this.rafId !== null) cancelAnimationFrame(this.rafId);
         if (this.resizeObserver) this.resizeObserver.disconnect();
         if (this.renderer) this.renderer.dispose();
@@ -673,6 +773,7 @@ function bindSenetEvents(game) {
     on(game.container, "pointerdown", (e) => game.handlePointerDown(e));
     on(game.container, "pointermove", (e) => game.handlePointerMove(e));
     on(game.container, "pointerup", (e) => game.handlePointerUp(e));
+    on(game.container, "pointerleave", () => game.handlePointerLeave());
     on(game.container, "wheel", (e) => game.handleWheel(e));
 }
 
