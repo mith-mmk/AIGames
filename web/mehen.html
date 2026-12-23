@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く先王朝時代エジプトの渦巻き蛇盤「ミーヘン」。蛇の尾から頭へ競走し、目覚めた獅子で相手を追い返そう。">
+    <title>ミーヘン</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/ancient.css">
+    <link rel="stylesheet" href="./css/mehen.css">
+</head>
+<body>
+<header>
+    <h1>ミーヘン</h1>
+</header>
+<main>
+    <p class="lead">紀元前3000年頃のエジプトに伝わる「渦巻き蛇の盤」。尾から中心の蛇頭へ玉を進め、目覚めた獅子を尾から脱出させよう。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="ミーヘンの3D蛇盤"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="hunt" selected>蛇と獅子（4玉＋獅子）</option>
+                <option value="race">純粋競争（3玉）</option>
+            </select>
+        </label>
+        <label>手番
+            <select id="sideSelect">
+                <option value="first" selected>象牙（白・先手）</option>
+                <option value="second">ラピス（藍・後攻）</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="rollButton" type="button">投げ棒を振る</button>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="ancient-note">ドラッグで回転、ホイールでズーム。盤手前の4本の投げ棒（またはボタン）で振り、駒か光るマスをクリックします。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>4本の投げ棒を振り、白い面が出た数（1〜4、すべて黒なら5）だけ進めます。<strong>1・5</strong>が出るともう一度振れます（連続2回まで）。</li>
+            <li>玉（ポーン）は外側の尾から中心の蛇頭（60マス目）を目指して内回りへ進みます。</li>
+            <li>「蛇と獅子（標準）」では、最初の玉が蛇頭に着くと自軍の<strong>獅子</strong>が蛇頭で目覚めます。獅子は逆向き（外回り）に尾へ進み、途中で止まった相手の玉を振り出しに戻せます。</li>
+            <li>金の節（10・20・30・40・50番目）は安全マスで、捕獲されません。</li>
+            <li>全4玉を蛇頭へ入れ、かつ獅子を尾から脱出させた側の勝利です。「純粋競争（3玉）」は3玉を先に蛇頭へ入れた側の勝ちです。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/mehen-app.mjs"></script>
+</body>
+</html>

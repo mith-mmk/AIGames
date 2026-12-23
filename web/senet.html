@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く古代エジプトの盤上遊戯「セネト」。30マスのS字盤で守護と水の家を乗り越え、全駒を盤外へ導こう。">
+    <title>セネト</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/ancient.css">
+    <link rel="stylesheet" href="./css/senet.css">
+</head>
+<body>
+<header>
+    <h1>セネト</h1>
+</header>
+<main>
+    <p class="lead">古代エジプトで3000年以上遊ばれた「魂の通過」の盤上遊戯。S字の30マスで相手の駒を入れ替え、水の家を避けて全駒を上げ切ろう。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="セネトの3D盤面"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="kendall" selected>標準（5駒）</option>
+                <option value="bell">7駒版</option>
+            </select>
+        </label>
+        <label>手番
+            <select id="sideSelect">
+                <option value="first" selected>糸巻き（白・先手）</option>
+                <option value="second">円錐（藍・後攻）</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="rollButton" type="button">投げ棒を振る</button>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="ancient-note">ドラッグで回転、ホイールでズーム。盤手前の4本の投げ棒（またはボタン）で振り、駒か光るマスをクリックします。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>4本の投げ棒を振り、白い面が出た数（1〜4、すべて黒なら5）だけ進めます。<strong>1・4・5</strong>が出るともう一度振れます。</li>
+            <li>自駒同士は重なれません。孤立した相手の駒に止まると位置を入れ替えられます。2枚以上並んだ相手は守護され入れ替え不可、3枚以上連続した相手は飛び越えられません。</li>
+            <li><strong>15（再生の家☥）</strong>：安全地帯。水の家から戻される先です。</li>
+            <li><strong>26（美の家）</strong>：必ず一度止まらなければ通り抜けられません（安全地帯）。</li>
+            <li><strong>27（水の家）</strong>：止まると15番（埋まっていれば手前の空きマス）へ戻されます。</li>
+            <li><strong>28（III）・29（II）・30（太陽神☉）</strong>：それぞれちょうど3・2・任意の出目で盤外へ上がれます。</li>
+            <li>前進できる駒が1つもない場合は、後ろへ下がる手（27番以前のみ）が許されます。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/senet-app.mjs"></script>
+</body>
+</html>

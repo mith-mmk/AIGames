@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く古代エジプト・近東の「58の穴（猟犬とジャッカル）」。梯子と落とし穴のあるヤシの木盤で30番の穴を目指す競走ゲーム。">
+    <title>58の穴（猟犬とジャッカル）</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/ancient.css">
+    <link rel="stylesheet" href="./css/hounds58.css">
+</head>
+<body>
+<header>
+    <h1>58の穴（猟犬とジャッカル）</h1>
+</header>
+<main>
+    <p class="lead">古代エジプト・近東で愛されたヤシの木盤。猟犬とジャッカルがそれぞれの29穴を駆け上がり、頂点の30番穴を目指します。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="58の穴の3D盤面"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="egypt" selected>標準（5駒）</option>
+                <option value="quick">速戦（3駒）</option>
+            </select>
+        </label>
+        <label>手番
+            <select id="sideSelect">
+                <option value="first" selected>猟犬（白・先手）</option>
+                <option value="second">ジャッカル（黒・後攻）</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="rollButton" type="button">投げ棒を振る</button>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="ancient-note">ドラッグで回転、ホイールでズーム。盤右の4本の投げ棒（またはボタン）で振り、駒か光る穴をクリックします。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>4本の平らな投げ棒を振り、白い面が出た数（1〜4、すべて黒なら5）だけ進めます。</li>
+            <li>自軍専用の29個の穴を順にたどり、頂上の黄金の穴（30番）にぴったり止まるとゴールです。</li>
+            <li><strong>梯子（金の線）</strong>：6番→20番、8番→10番へ一気に進みます。</li>
+            <li><strong>落とし穴（赤い破線）</strong>：16番→11番、26番→18番へ戻されます。</li>
+            <li><strong>再ロール穴（青緑の輪）</strong>：15番・20番・25番に止まるともう一度振れます（6番の梯子で20番へ上がっても発動）。</li>
+            <li>同じ軍の駒同士は重なれません（ゴール穴を除く）。先にすべての駒をゴールさせた側の勝利です。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/hounds58-app.mjs"></script>
+</body>
+</html>

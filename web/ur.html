@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く紀元前2600年メソポタミアの「ウル王朝のゲーム」。ロゼットと4つの4面体ダイスで競う最古級のすごろく。">
+    <title>ウル王朝のゲーム</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/ancient.css">
+    <link rel="stylesheet" href="./css/ur.css">
+</head>
+<body>
+<header>
+    <h1>ウル王朝のゲーム</h1>
+</header>
+<main>
+    <p class="lead">紀元前2600年メソポタミアの王墓から出土した20マス盤。4つの4面体ダイスを振り、花模様（ロゼット）を活かして先に全駒をゴールへ導こう。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="ウル王朝のゲームの3D盤面"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="finkel" selected>フィンケル標準（7駒）</option>
+                <option value="quick">速戦（5駒）</option>
+            </select>
+        </label>
+        <label>手番
+            <select id="sideSelect">
+                <option value="first" selected>先手（白）</option>
+                <option value="second">後攻（黒）</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="rollButton" type="button">ダイスを振る</button>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="ancient-note">ドラッグで回転、ホイールでズーム。盤左の4面体ダイス（またはボタン）で振り、駒か光るマスをクリックします。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>4つの4面体ダイスには2つの頂点に白い印があり、上を向いた印の数（0〜4）だけ進めます。0が出ると手番は相手へ移ります。</li>
+            <li>自陣の4マス → 中央の共用8マス → ゴール前の2マス → ゴール（ぴったり止まる必要あり）の順に進みます。</li>
+            <li>中央の共用マスで相手の駒に止まると、相手の駒を振り出しに戻せます。</li>
+            <li>花模様（ロゼット）の3マス（4・8・14歩目）に止まるともう一度振れます。中央の8歩目ロゼットは捕獲されない安全地帯です。</li>
+            <li>先にすべての駒をゴールさせた側の勝利です。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/ur-app.mjs"></script>
+</body>
+</html>
