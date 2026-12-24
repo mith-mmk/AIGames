@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描くヴァイキングの非対称戦略遊戯「ネファタフル」。王の脱出と包囲捕獲を競おう。">
+    <title>ネファタフル（ヴァイキング）</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/ancient.css">
+    <link rel="stylesheet" href="./css/hnefatafl.css">
+</head>
+<body>
+<header>
+    <h1>ネファタフル（ヴァイキング）</h1>
+</header>
+<main>
+    <p class="lead">北欧ヴァイキングが愛した非対称の「王の盤」。攻撃側は王を囲んで捕らえ、防衛側は王を脱出させよう。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="ネファタフルの3D盤面"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="tablut" selected>タブルト（9×9・辺脱出）</option>
+                <option value="fetlar">フェトラー（11×11・角脱出）</option>
+            </select>
+        </label>
+        <label>あなたの陣営
+            <select id="sideSelect">
+                <option value="attacker" selected>攻撃側（黒・先手）</option>
+                <option value="defender">防衛側（王と白・後攻）</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="ancient-note">ドラッグで回転、ホイールでズーム。自軍の駒を選び、光る点へ合わせるとアークと捕獲対象（赤い輪）が表示されます。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>すべての駒（王を含む）は縦横に何マスでも滑走できます（ルークと同じ）。</li>
+            <li>中央の<strong>玉座（金）</strong>と<strong>四隅（青緑）</strong>には王しか止まれません（空いた玉座の通過は可能）。</li>
+            <li><strong>挟み撃ち捕獲</strong>：敵兵を縦横の両側から自駒で挟むと捕獲します。空いた玉座と四隅は、どちらにとっても敵の壁として機能します。</li>
+            <li><strong>王の捕獲</strong>：王の上下左右4辺を攻撃側（または空の玉座・隅）で囲むと攻撃側の勝利です。</li>
+            <li><strong>王の脱出</strong>：タブルトでは盤の端、フェトラーでは四隅に王が到達すると防衛側の勝利です。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/hnefatafl-app.mjs"></script>
+</body>
+</html>

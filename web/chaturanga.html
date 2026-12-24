@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く古代インドの「チャトランガ」。チェスと将棋の祖先を8×8アシュタパダ盤で遊ぼう。">
+    <title>チャトランガ</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/ancient.css">
+    <link rel="stylesheet" href="./css/chaturanga.css">
+</head>
+<body>
+<header>
+    <h1>チャトランガ</h1>
+</header>
+<main>
+    <p class="lead">チェスと将棋の共通の祖先とされる古代インドの軍略遊戯。白檀のアシュタパダ盤で四軍（歩兵・騎兵・戦象・戦車）を率いよう。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="チャトランガの3D盤面"></div>
+    </div>
+    <p id="pieceInfo" class="chaturanga-info" aria-live="polite">盤上の駒にカーソルを合わせると名前と動きが表示されます。</p>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="classical" selected>古典インド標準（裸王・ステイル勝ち）</option>
+                <option value="modern">詰み専用（ステイル引き分け）</option>
+            </select>
+        </label>
+        <label>手番
+            <select id="sideSelect">
+                <option value="first" selected>先手（象牙）</option>
+                <option value="second">後攻（紅檀）</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="ancient-note">ドラッグで回転、ホイールでズーム。自軍の駒を選び、行き先へ合わせるとアークが出ます。</p>
+    <details class="help">
+        <summary>ルールと駒の動き</summary>
+        <ul>
+            <li><strong>ラージャ（王）</strong>：全方向1歩（キャスリングなし）。</li>
+            <li><strong>マントリ（大臣）</strong>：斜め1歩のみ（現代のクイーンの前身）。</li>
+            <li><strong>ガジャ（戦象）</strong>：斜めにちょうど2マス跳躍（途中の駒を飛び越せます）。</li>
+            <li><strong>アシュヴァ（騎兵）</strong>：ナイトと同じ跳躍。</li>
+            <li><strong>ラタ（戦車）</strong>：縦横に何マスでも滑走（ルークと同じ）。</li>
+            <li><strong>パダティ（歩兵）</strong>：前進1歩・斜め前捕獲（初手2歩・アンパッサンなし）。最終段で大臣に昇格します。</li>
+            <li>古典インド標準では、詰み・ステイルメイト・裸王（相手を王だけにする）で勝利になります。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/chaturanga-app.mjs"></script>
+</body>
+</html>

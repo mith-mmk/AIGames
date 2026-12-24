@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く世界最古級の種まき遊戯「マンカラ」。カラハ標準とオワリの2ルールで遊べます。">
+    <title>マンカラ</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/ancient.css">
+    <link rel="stylesheet" href="./css/mancala.css">
+</head>
+<body>
+<header>
+    <h1>マンカラ</h1>
+</header>
+<main>
+    <p class="lead">古代アフリカ・中東から世界各地へ広まった「種まき」遊戯。穴の種を反時計回りに配り、より多くの種をストアへ集めよう。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="マンカラの3D木盤"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="kalah" selected>カラハ標準（4粒）</option>
+                <option value="oware">オワリ（西アフリカ式・4粒）</option>
+            </select>
+        </label>
+        <label>手番
+            <select id="sideSelect">
+                <option value="first" selected>先手</option>
+                <option value="second">後攻</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="ancient-note">ドラッグで回転、ホイールでズーム。手前の穴にカーソルを合わせると最後の種が落ちる位置がアークで表示されます。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>自分の穴を1つ選ぶと、中の種を反時計回りに1粒ずつ隣の穴へ配っていきます。</li>
+            <li><strong>カラハ標準</strong>：自ストアにも配り（相手ストアは飛ばす）、最後の1粒が自ストアに落ちればもう一度まけます。自陣の空穴に着地すると向かいの敵種ごと獲得。片側の穴がすべて空になったら終了です。</li>
+            <li><strong>オワリ（西アフリカ式）</strong>：両ストアは飛ばし、元の穴も周回時は飛ばします。最後の1粒が相手の穴を2粒または3粒にすると、そこを起点に連続でさかのぼって獲得します（相手を全滅させる手は禁止）。先に25粒以上集めた側の勝利です。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/mancala-app.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+/* Chaturanga page overrides. */
+
+.chaturanga-info {
+    min-height: 2em;
+    margin: 10px auto 2px;
+    padding: 5px 12px;
+    max-width: 720px;
+    text-align: center;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 0.94rem;
+    color: #f4e7c4;
+    background-color: rgba(24, 18, 12, 0.8);
+    border: 1px solid #9d7933;
+    border-radius: 6px;
+}

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く古代ローマの戦略盤ゲーム「ルダス・ラトルンカロルム」。敵を挟み撃ちにして捕獲しよう。">
+    <title>ルダス・ラトルンカロルム</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/ancient.css">
+    <link rel="stylesheet" href="./css/latrunculi.css">
+</head>
+<body>
+<header>
+    <h1>ルダス・ラトルンカロルム</h1>
+</header>
+<main>
+    <p class="lead">古代ローマの軍団兵に愛された「盗賊の遊び」。兵士と司令官（ドゥクス）を指揮し、敵を挟み撃ちで捕獲しよう。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="ルダス・ラトルンカロルムの3D盤面"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="imperial" selected>帝国標準（兵8＋司令官）</option>
+                <option value="camp">野営戦（兵8のみ）</option>
+            </select>
+        </label>
+        <label>手番
+            <select id="sideSelect">
+                <option value="first" selected>先手（象牙）</option>
+                <option value="second">後攻（黒曜）</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="ancient-note">ドラッグで回転、ホイールでズーム。自軍の駒を選び、光る点へ合わせるとアークと捕獲対象（赤い輪）が表示されます。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li><strong>兵士</strong>は縦横に何マスでも滑走（ルークと同じ）、<strong>司令官（ドゥクス・羽飾り付き）</strong>は縦横滑走に加え斜め1歩進めます。</li>
+            <li><strong>挟み撃ち捕獲</strong>：敵の兵士を縦または横の両側から自駒で挟むと捕獲できます。四隅の角では2辺を塞ぐだけで捕獲できます。</li>
+            <li><strong>司令官</strong>は上下左右の4辺すべてを囲んだときのみ捕獲されます（自ら挟まれに行っても獲られません）。</li>
+            <li>相手の駒を1個以下にするか、動けなくすれば勝利です。同一局面3回・80手無捕獲で引き分け。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/latrunculi-app.mjs"></script>
+</body>
+</html>
