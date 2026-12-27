@@ -40,6 +40,8 @@ export function createGame(variantId) {
         extraTurn: false,
         lastMove: null,
         lastCapture: 0,
+        lastSteps: [],
+        lastCapturedPits: [],
         winner: 0,
         plies: 0
     };
@@ -53,6 +55,8 @@ function cloneState(state) {
         extraTurn: state.extraTurn,
         lastMove: state.lastMove,
         lastCapture: state.lastCapture || 0,
+        lastSteps: Array.isArray(state.lastSteps) ? state.lastSteps.slice() : [],
+        lastCapturedPits: Array.isArray(state.lastCapturedPits) ? state.lastCapturedPits.slice() : [],
         winner: state.winner,
         plies: state.plies || 0
     };
@@ -70,29 +74,33 @@ function simulateOware(pits, player, pit) {
     const next = pits.slice();
     let seeds = next[pit];
     next[pit] = 0;
+    const steps = [];
     let idx = pit;
     while (seeds > 0) {
         idx = (idx + 1) % 14;
         if (idx === P1_STORE || idx === P2_STORE || idx === pit) continue;
         next[idx] += 1;
+        steps.push(idx);
         seeds -= 1;
     }
     const opp = 3 - player;
     const trial = next.slice();
+    const capturedPits = [];
     let captured = 0;
     let cur = idx;
     while (isPlayerPit(opp, cur) && (trial[cur] === 2 || trial[cur] === 3)) {
         captured += trial[cur];
         trial[cur] = 0;
+        capturedPits.push(cur);
         cur = (cur - 1 + 14) % 14;
         if (cur === P1_STORE || cur === P2_STORE) cur = (cur - 1 + 14) % 14;
     }
     const oppRemainingAfter = pitsOf(opp).reduce((s, p) => s + trial[p], 0);
     if (captured > 0 && oppRemainingAfter > 0) {
         trial[storeOf(player)] += captured;
-        return { pits: trial, lastPit: idx, captured };
+        return { pits: trial, lastPit: idx, captured, steps, capturedPits };
     }
-    return { pits: next, lastPit: idx, captured: 0 };
+    return { pits: next, lastPit: idx, captured: 0, steps, capturedPits: [] };
 }
 
 function simulateKalah(pits, player, pit) {
@@ -101,14 +109,17 @@ function simulateKalah(pits, player, pit) {
     const oppStore = storeOf(3 - player);
     let seeds = next[pit];
     next[pit] = 0;
+    const steps = [];
     let idx = pit;
     while (seeds > 0) {
         idx = (idx + 1) % 14;
         if (idx === oppStore) continue;
         next[idx] += 1;
+        steps.push(idx);
         seeds -= 1;
     }
     let captured = 0;
+    const capturedPits = [];
     const extraTurn = idx === myStore;
     if (!extraTurn && isPlayerPit(player, idx) && next[idx] === 1) {
         const opp = oppositePit(idx);
@@ -117,19 +128,34 @@ function simulateKalah(pits, player, pit) {
             next[myStore] += captured;
             next[opp] = 0;
             next[idx] = 0;
+            capturedPits.push(idx, opp);
         }
     }
-    return { pits: next, lastPit: idx, captured, extraTurn };
+    return { pits: next, lastPit: idx, captured, extraTurn, steps, capturedPits };
 }
 
 export function previewMove(state, pit) {
     if (state.winner || !isPlayerPit(state.turn, pit) || state.pits[pit] <= 0) return null;
     if (state.variant.rules === "kalah") {
         const res = simulateKalah(state.pits, state.turn, pit);
-        return { from: pit, to: res.lastPit, captured: res.captured, extraTurn: res.extraTurn };
+        return {
+            from: pit,
+            to: res.lastPit,
+            captured: res.captured,
+            extraTurn: res.extraTurn,
+            steps: res.steps,
+            capturedPits: res.capturedPits
+        };
     }
     const res = simulateOware(state.pits, state.turn, pit);
-    return { from: pit, to: res.lastPit, captured: res.captured, extraTurn: false };
+    return {
+        from: pit,
+        to: res.lastPit,
+        captured: res.captured,
+        extraTurn: false,
+        steps: res.steps,
+        capturedPits: res.capturedPits
+    };
 }
 
 export function legalMoves(state) {
@@ -161,6 +187,8 @@ export function applyMove(state, pit) {
     next.pits = res.pits;
     next.lastMove = { from: pit, to: res.lastPit, player };
     next.lastCapture = res.captured || 0;
+    next.lastSteps = res.steps.slice();
+    next.lastCapturedPits = res.capturedPits.slice();
     next.plies += 1;
 
     // End check

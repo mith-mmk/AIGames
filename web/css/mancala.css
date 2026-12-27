@@ -3,3 +3,38 @@
 .mancala-accent {
     color: #c29840;
 }
+
+.mancala-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    max-width: 920px;
+    margin: 8px auto 10px;
+}
+
+.mancala-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid rgba(194, 152, 64, 0.52);
+    border-radius: 6px;
+    background: rgba(34, 24, 15, 0.85);
+    color: #efe2c1;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 0.9rem;
+    line-height: 1.4;
+}
+
+.mancala-step-num {
+    flex: 0 0 auto;
+    color: #e6be5c;
+    font-weight: 700;
+    font-size: 1.05rem;
+}
+
+@media (max-width: 720px) {
+    .mancala-steps {
+        grid-template-columns: 1fr;
+    }
+}
