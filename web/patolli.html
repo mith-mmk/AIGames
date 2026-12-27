@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く古代アステカの十字盤遊戯「パトリ」。5粒の印付き豆を振り、赤い三角マスと中央の聖域を巡ります。">
+    <title>パトリ（アステカ）</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/ancient.css">
+    <link rel="stylesheet" href="./css/patolli.css">
+</head>
+<body>
+<header>
+    <h1>パトリ（アステカ）</h1>
+</header>
+<main>
+    <p class="lead">古代メソアメリカ・アステカ文明で親しまれた十字盤の競走遊戯。5粒の豆を振り、52マスを巡って先に全駒をゴールへ導こう。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="パトリの3D十字盤面"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="standard" selected>標準（4駒）</option>
+                <option value="quick">速戦（3駒）</option>
+            </select>
+        </label>
+        <label>手番
+            <select id="sideSelect">
+                <option value="first" selected>先手（翠）</option>
+                <option value="second">後攻（朱）</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="rollButton" type="button">豆を振る</button>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="ancient-note">ドラッグで回転、ホイールでズーム。盤左下の5粒の豆（またはボタン）をクリックして振ります。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>5粒の印付き豆を振り、白い点が出た数（1〜4歩）だけ進めます。</li>
+            <li>0粒なら<strong>0歩（パス）</strong>、5粒すべて表なら<strong>10歩（大当たり）</strong>です。</li>
+            <li>十字の外周52マスを反時計回りに1周します（自分の駒がいるマスへは止まれません）。</li>
+            <li>中央の<strong>トルコ石色の4マス（聖域）</strong>にいる相手は捕獲できません。聖域以外で相手の駒に止まると、相手を振り出しに戻せます。</li>
+            <li>4つの腕の先端近くにある<strong>赤い三角マス（8か所）</strong>に止まると、もう一度豆を振れます。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/patolli-app.mjs"></script>
+</body>
+</html>

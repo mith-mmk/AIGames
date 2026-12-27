@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く近世イタリア発祥の63マス螺旋すごろく「ガチョウのゲーム」。2個のサイコロで庭園を目指そう。">
+    <title>ガチョウのゲーム</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/ancient.css">
+    <link rel="stylesheet" href="./css/goose.css">
+</head>
+<body>
+<header>
+    <h1>ガチョウのゲーム</h1>
+</header>
+<main>
+    <p class="lead">16世紀フィレンツェのメディチ家から欧州中へ広まった63マスの螺旋すごろく。ガチョウを乗り継ぎ、罠をかいくぐって中央の庭園を目指そう。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="ガチョウのゲームの3D螺旋盤面"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="classic" selected>古典63マス（初回9特例あり）</option>
+                <option value="gentle">入門63マス（罠緩和）</option>
+            </select>
+        </label>
+        <label>手番
+            <select id="sideSelect">
+                <option value="first" selected>先手（白）</option>
+                <option value="second">後攻（紅）</option>
+            </select>
+        </label>
+        <button id="rollButton" type="button">サイコロを振る</button>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="ancient-note">ドラッグで回転、ホイールでズーム。盤右の2個のサイコロ（またはボタン）をクリックして進みます。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>2個の6面体サイコロの合計だけ螺旋を進みます。</li>
+            <li><strong>ガチョウ（金色のマス）</strong>に止まると、同じ出目分だけさらにもう一度進みます。</li>
+            <li><strong>橋（6）</strong>→12番へ前進／<strong>宿屋（19）</strong>→1回休み／<strong>井戸（31）</strong>・<strong>牢獄（52）</strong>→2回休み（入門は1回、相手が通ると解放）／<strong>迷宮（42）</strong>→39番へ後退／<strong>死神（58）</strong>→1番へ戻る（入門は30番）。</li>
+            <li><strong>古典ルールの初回9特例</strong>：1投目で 6+3 なら26番、5+4 なら53番へ一気に飛びます。</li>
+            <li><strong>63番の庭園</strong>にぴったり止まった側の勝利です。行き過ぎた分は跳ね返って戻ります。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/goose-app.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Three.jsで描く古代日本の4本棒すごろく「かりうち」。檜盤と朱塗りの駒で朱印角や捕獲を競います。">
+    <title>かりうち（日本）</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/medieval.css">
+    <link rel="stylesheet" href="./css/ancient.css">
+    <link rel="stylesheet" href="./css/kariuchi.css">
+</head>
+<body>
+<header>
+    <h1>かりうち（日本）</h1>
+</header>
+<main>
+    <p class="lead">平城京跡や飛鳥などから出土した日本最古級の盤上遊戯。4本の木棒を振って、朱印角と捕獲を活かしながら全駒を上げよう。</p>
+    <div class="game-shell">
+        <div id="scene" aria-label="かりうちの3D檜盤面"></div>
+    </div>
+    <p id="gameMessage" class="game-message" role="status" aria-live="polite"></p>
+    <p id="statusText" class="status-line"></p>
+    <div class="hud" aria-label="ゲーム設定">
+        <label>ルール
+            <select id="variantSelect">
+                <option value="standard" selected>標準（4駒）</option>
+                <option value="quick">速戦（3駒）</option>
+            </select>
+        </label>
+        <label>手番
+            <select id="sideSelect">
+                <option value="first" selected>先手（朱）</option>
+                <option value="second">後攻（黒）</option>
+            </select>
+        </label>
+        <label>COMの強さ
+            <select id="difficultySelect">
+                <option value="beginner">初心者</option>
+                <option value="easy">初級</option>
+                <option value="medium" selected>中級</option>
+                <option value="hard">上級</option>
+                <option value="hell">ヘル</option>
+            </select>
+        </label>
+        <button id="rollButton" type="button">棒を振る</button>
+        <button id="restartButton" type="button">最初から</button>
+    </div>
+    <p class="ancient-note">ドラッグで回転、ホイールでズーム。盤右の4本の棒（またはボタン）をクリックして振ります。</p>
+    <details class="help">
+        <summary>ルールと操作方法</summary>
+        <ul>
+            <li>4本の棒（表は白木、裏は黒塗り）を振って、<strong>表の数</strong>（1〜3歩）だけ進めます。</li>
+            <li>すべて表の「白（はく）」は<strong>4歩＋もう1回</strong>、すべて裏の「盧（ろ）」は<strong>5歩＋もう1回</strong>です。</li>
+            <li>盤面の外周16マスを反時計回りに1周して上がりを目指します（オーバーしても上がれます）。</li>
+            <li>入口の対角2マス（朱入口・黒入口）は<strong>安全地帯</strong>で捕獲されません。それ以外のマスで相手の駒に止まると、相手の駒をすべて振り出しに戻し<strong>もう1回</strong>振れます。</li>
+            <li>もう一方の対角2マス「<strong>朱印</strong>」に止まっても<strong>もう1回</strong>振れます。</li>
+        </ul>
+    </details>
+    <p><a href="./" class="back">戻る</a></p>
+</main>
+<footer>
+    <p>&copy; 2025-2026 MITH@mmk</p>
+</footer>
+<script type="module" src="./js/kariuchi-app.mjs"></script>
+</body>
+</html>
