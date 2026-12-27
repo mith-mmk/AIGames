@@ -24,15 +24,15 @@
     <div class="mancala-steps" aria-label="遊び方のポイント">
         <div class="mancala-step">
             <span class="mancala-step-num">①</span>
-            <span>手前の穴をクリック → 反時計回り（→↑←↓）に1粒ずつ種まき</span>
+            <span id="step1Text">手前の穴をクリック → 自ストアを含め反時計回りに1粒ずつ種まき</span>
         </div>
         <div class="mancala-step">
             <span class="mancala-step-num">②</span>
-            <span>右端「あなたのストア」に最後が落ちればもう一度！</span>
+            <span id="step2Text">右端「あなたのストア」に最後が落ちればもう一度あなたの番！</span>
         </div>
         <div class="mancala-step">
             <span class="mancala-step-num">③</span>
-            <span>カラハ：自陣の空穴着地で向かいの種を総取り</span>
+            <span id="step3Text">自分の空穴に着地すると、向かいの相手の種ごと総取り！</span>
         </div>
     </div>
     <div class="hud" aria-label="ゲーム設定">
@@ -61,12 +61,73 @@
     </div>
     <p class="ancient-note">ドラッグで回転、ホイールでズーム。手前の穴にカーソルを合わせると最後の種が落ちる位置がアークで表示されます。</p>
     <details class="help">
-        <summary>ルールと操作方法</summary>
+        <summary>ルールと操作方法（カラハ・オワリの違い）</summary>
+        <p class="mancala-rule-intro">
+            全12穴に4粒ずつ（合計48粒）。自分の手番では、手前の金色の穴を1つ選んで中の種をすべて取り、反時計回り（→↑←↓）に1粒ずつ隣の穴へ配ります。
+        </p>
+
+        <h3 class="mancala-rule-title">カラハとオワリの比較</h3>
+        <div class="mancala-compare-wrap">
+            <table class="mancala-compare">
+                <thead>
+                    <tr>
+                        <th scope="col">項目</th>
+                        <th scope="col">カラハ標準</th>
+                        <th scope="col">オワリ（西アフリカ式）</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <th scope="row">ストアへの種まき</th>
+                        <td>自分のストアだけに入れる（相手のストアは飛ばす）</td>
+                        <td>両方のストアを飛ばす（1周して元の穴に戻っても飛ばす）</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">連続手番</th>
+                        <td>最後の1粒が自分のストアに落ちたら、もう1回まける</td>
+                        <td>なし</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">種の獲得条件</th>
+                        <td>最後の1粒が<strong>自分の空穴</strong>に入り、向かいの相手の穴に種があるとき → 自分の1粒＋向かいの全粒を獲得</td>
+                        <td>最後の1粒で<strong>相手の穴が2粒または3粒</strong>になったとき → そこを起点に手前へ連続で2・3粒の穴をすべて獲得</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">特別ルール</th>
+                        <td>なし</td>
+                        <td>相手の種を0にする（全滅させる）獲得は無効。相手が空のときは、相手に種を渡せる手があれば必ず渡す</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">終了と勝敗</th>
+                        <td>どちらか片側の6穴がすべて空になったら終了。盤上に残った種をそれぞれ持ち主がストアへ回収し、多い方が勝ち</td>
+                        <td>先にストアへ<strong>25粒以上</strong>集めた側の勝利（200手到達や双方空でも終了し、多い方が勝ち）</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3 class="mancala-rule-title">カラハ標準（詳しい条件と例）</h3>
         <ul>
-            <li>自分の穴を1つ選ぶと、中の種を反時計回りに1粒ずつ隣の穴へ配っていきます。</li>
-            <li><strong>カラハ標準</strong>：自ストアにも配り（相手ストアは飛ばす）、最後の1粒が自ストアに落ちればもう一度まけます。自陣の空穴に着地すると向かいの敵種ごと獲得。片側の穴がすべて空になったら終了です。</li>
-            <li><strong>オワリ（西アフリカ式）</strong>：両ストアは飛ばし、元の穴も周回時は飛ばします。最後の1粒が相手の穴を2粒または3粒にすると、そこを起点に連続でさかのぼって獲得します（相手を全滅させる手は禁止）。先に25粒以上集めた側の勝利です。</li>
+            <li><strong>種まき先</strong>：反時計回りに自分の穴 → <strong>自分のストア</strong> → 相手の穴の順で1粒ずつ配り、相手のストアだけは飛ばします。</li>
+            <li><strong>連続手番</strong>：最後の1粒が右端の「あなたのストア」にぴったり落ちると、そのまま続けて自分の番になります。</li>
+            <li><strong>向かい取り（捕獲）</strong>：最後の1粒が<strong>自分の空穴</strong>に着地し、その正面（向かい）の相手の穴に1粒以上あると、自分の1粒と向かいの種をまとめて自分のストアへ獲得します。向かいが空（0粒）のときは獲得しません。</li>
+            <li><strong>終了</strong>：片側の6穴がすべて空になると、もう片側に残った種をその持ち主が自分のストアへ回収して終了します（24対24は引き分け）。</li>
         </ul>
+        <p class="mancala-example">
+            <strong>例</strong>：開始直後に手前の<strong>穴3（4粒）</strong>を選ぶと、穴4・穴5・穴6・あなたのストアの順に落ちて<strong>連続手番</strong>になります。また、穴1（1粒）→空の穴2に着地したとき、向かいの相手の穴に4粒あれば合計<strong>5粒獲得</strong>です。
+        </p>
+
+        <h3 class="mancala-rule-title">オワリ・西アフリカ式（詳しい条件と例）</h3>
+        <ul>
+            <li><strong>種まき先</strong>：左右のストアは<strong>どちらも飛ばし</strong>、12穴だけを反時計回りに配ります。種が12粒以上あって1周する場合は、まき始めた<strong>元の穴も飛ばします</strong>。</li>
+            <li><strong>2・3粒の連鎖獲得</strong>：最後の1粒を置いた結果、<strong>相手の穴が2粒または3粒</strong>になるとその穴を獲得します。さらにその1つ手前の相手の穴も2粒または3粒なら続けて獲得…と条件が途切れるまでさかのぼって総取りします。</li>
+            <li><strong>全滅禁止（ノースターブ）</strong>：もしその獲得で相手の6穴が<strong>すべて0粒</strong>になってしまう場合は、獲得だけが無効になります（種は配ったまま盤上に残ります）。</li>
+            <li><strong>種渡し義務</strong>：手番開始時に相手の6穴がすべて空なら、相手に種が届く手がある限り必ずその手を選びます。</li>
+            <li><strong>勝敗</strong>：合計48粒の過半数である<strong>25粒以上</strong>を先にストアへ集めた側の勝利です。</li>
+        </ul>
+        <p class="mancala-example">
+            <strong>例</strong>：相手の穴が1粒・隣の奥の穴が2粒のとき、あなたの穴から種を配って前者を<strong>2粒</strong>・最後に入る後者を<strong>3粒</strong>にすると、後ろから連続でさかのぼって合計<strong>5粒獲得</strong>になります。
+        </p>
     </details>
     <p><a href="./" class="back">戻る</a></p>
 </main>

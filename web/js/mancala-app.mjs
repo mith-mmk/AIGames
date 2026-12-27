@@ -436,10 +436,23 @@ export class MancalaGame {
         }
     }
 
+    syncVariantGuide() {
+        if (this.variantId === "oware") {
+            setText(this.ui.step1Text, "手前の穴をクリック → 両ストアを飛ばし12穴を反時計回りに種まき");
+            setText(this.ui.step2Text, "最後の1粒で相手の穴を2粒か3粒にすると、手前へ連鎖して獲得！");
+            setText(this.ui.step3Text, "相手の種を全滅させる獲得は無効。先に25粒集めた側の勝利！");
+        } else {
+            setText(this.ui.step1Text, "手前の穴をクリック → 自ストアを含め反時計回りに1粒ずつ種まき");
+            setText(this.ui.step2Text, "右端「あなたのストア」に最後が落ちればもう一度あなたの番！");
+            setText(this.ui.step3Text, "自分の空穴に着地すると、向かいの相手の種ごと総取り！");
+        }
+    }
+
     reset(variantId) {
         this.comToken += 1;
         this.busy = false;
         this.variantId = variantId;
+        this.syncVariantGuide();
         this.state = createGame(this.variantId);
         if (!this.THREE || !this.scene || !this.camera) return;
         this.hideAnimRings();
@@ -806,7 +819,10 @@ const ui = {
     sideSelect: document.getElementById("sideSelect"),
     restartButton: document.getElementById("restartButton"),
     gameMessage: document.getElementById("gameMessage"),
-    statusText: document.getElementById("statusText")
+    statusText: document.getElementById("statusText"),
+    step1Text: document.getElementById("step1Text"),
+    step2Text: document.getElementById("step2Text"),
+    step3Text: document.getElementById("step3Text")
 };
 
 if (ui.container) {

@@ -38,3 +38,75 @@
         grid-template-columns: 1fr;
     }
 }
+
+.mancala-rule-intro {
+    margin: 10px 0 8px;
+}
+
+.mancala-rule-title {
+    margin: 14px 0 6px;
+    font-size: 1rem;
+    color: #e6be5c;
+    font-family: Georgia, 'Times New Roman', serif;
+    border-bottom: 1px solid rgba(194, 152, 64, 0.35);
+    padding-bottom: 3px;
+}
+
+.mancala-compare-wrap {
+    overflow-x: auto;
+    margin: 6px 0 10px;
+}
+
+.mancala-compare {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.mancala-compare th,
+.mancala-compare td {
+    border: 1px solid rgba(194, 152, 64, 0.38);
+    padding: 7px 9px;
+    text-align: left;
+    vertical-align: top;
+}
+
+.mancala-compare thead th {
+    background: rgba(194, 152, 64, 0.16);
+    color: #f4df9e;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.mancala-compare tbody th {
+    background: rgba(34, 24, 15, 0.65);
+    color: #e6be5c;
+    white-space: nowrap;
+    width: 9.5em;
+}
+
+.mancala-compare tbody td {
+    background: rgba(24, 18, 12, 0.45);
+    color: #efe2c1;
+}
+
+.mancala-example {
+    margin: 6px 0 8px;
+    padding: 8px 11px;
+    border-left: 3px solid #e6be5c;
+    background: rgba(194, 152, 64, 0.1);
+    border-radius: 0 4px 4px 0;
+    font-size: 0.92rem;
+    color: #f4e6c2;
+}
+
+@media (max-width: 640px) {
+    .mancala-compare {
+        font-size: 0.84rem;
+    }
+    .mancala-compare tbody th {
+        white-space: normal;
+        width: 7em;
+    }
+}
