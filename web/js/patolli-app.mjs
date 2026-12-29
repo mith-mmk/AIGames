@@ -52,8 +52,8 @@ function waitingWorld(player, slot) {
 }
 
 function homeWorld(player, slot) {
-    if (player === 1) return { x: 2.1 + slot * 0.55, z: 3.05 };
-    return { x: -2.1 - slot * 0.55, z: -3.05 };
+    if (player === 1) return { x: 2.1 + slot * 0.55, z: 3.22 };
+    return { x: -2.1 - slot * 0.55, z: -3.22 };
 }
 
 function pacer(ms) { return new Promise((r) => setTimeout(r, ms)); }
@@ -76,6 +76,7 @@ export class PatolliGame {
         this.humanSide = ui.sideSelect && ui.sideSelect.value === "second" ? 2 : 1;
         this.rng = createRng(525252);
         this.tokenMeshes = { 1: [], 2: [] };
+        this.trayLabels = {};
         this.beanMeshes = [];
         this.beanAnim = null;
         this.guide = null;
@@ -128,6 +129,8 @@ export class PatolliGame {
         const isBonus = BONUS_TRIANGLES.includes(sq);
         const isEntry1 = sq === 0;
         const isEntry2 = sq === 26;
+        const isFinish1 = sq === 51;
+        const isFinish2 = sq === 25;
 
         ctx.fillStyle = isSafe ? "#2c7a78" : isBonus ? "#f0d49e" : isEntry1 ? "#cbe3d8" : isEntry2 ? "#e3c5be" : "#e5cda0";
         ctx.fillRect(0, 0, 128, 128);
@@ -159,22 +162,93 @@ export class PatolliGame {
             ctx.beginPath();
             ctx.arc(64, 64, 12, 0, Math.PI * 2);
             ctx.fill();
+            if (isFinish1 || isFinish2) {
+                ctx.fillStyle = isFinish1 ? "rgba(22,82,66,0.92)" : "rgba(130,32,24,0.92)";
+                ctx.fillRect(10, 10, 62, 32);
+                ctx.fillStyle = "#f9e7a2";
+                ctx.font = "bold 22px Georgia, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(isFinish1 ? "翠終" : "朱終", 41, 27);
+            }
         } else if (isEntry1 || isEntry2) {
             ctx.fillStyle = isEntry1 ? "#1e6e5c" : "#8f2c22";
             ctx.font = "bold 36px Georgia, serif";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.fillText(isEntry1 ? "翠" : "朱", 64, 66);
+            ctx.fillText(isEntry1 ? "翠" : "朱", 64, 48);
+            ctx.font = "bold 22px Georgia, sans-serif";
+            ctx.fillText("入口", 64, 88);
         } else {
-            // Subtle directional dot
-            ctx.fillStyle = "rgba(80,48,24,0.28)";
+            // Carved golden directional chevron pointing along CCW track order
+            const [cx, cz] = SQUARE_COORDS[sq];
+            const [nx, nz] = SQUARE_COORDS[(sq + 1) % 52];
+            const ang = Math.atan2(nz - cz, nx - cx);
+            ctx.save();
+            ctx.translate(64, 64);
+            ctx.rotate(ang);
+            ctx.strokeStyle = "rgba(138,88,24,0.78)";
+            ctx.fillStyle = "rgba(194,132,34,0.88)";
+            ctx.lineWidth = 5;
             ctx.beginPath();
-            ctx.arc(64, 64, 10, 0, Math.PI * 2);
+            ctx.moveTo(-22, 0);
+            ctx.lineTo(14, 0);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(28, 0);
+            ctx.lineTo(-4, -20);
+            ctx.lineTo(4, 0);
+            ctx.lineTo(-4, 20);
+            ctx.closePath();
             ctx.fill();
+            ctx.restore();
         }
         const tex = new THREE.CanvasTexture(c);
         tex.colorSpace = THREE.SRGBColorSpace;
         return tex;
+    }
+
+    makeTrayLabel(text, isGoal) {
+        const THREE = this.THREE;
+        const c = document.createElement("canvas");
+        c.width = 192; c.height = 52;
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(1.55, 0.42, 1);
+        sprite.userData.canvas = c;
+        sprite.userData.texture = tex;
+        this.updateTrayLabel(sprite, text, isGoal);
+        return sprite;
+    }
+
+    updateTrayLabel(sprite, text, isGoal) {
+        const c = sprite.userData.canvas;
+        const ctx = c.getContext("2d");
+        ctx.clearRect(0, 0, c.width, c.height);
+        ctx.fillStyle = isGoal ? "rgba(42,32,16,0.92)" : "rgba(28,22,16,0.88)";
+        ctx.strokeStyle = isGoal ? "#f0cf72" : "#9c8364";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(4, 4, c.width - 8, c.height - 8, 12);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = isGoal ? "#f9e7a2" : "#e6d8be";
+        ctx.font = "bold 24px Georgia, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(text), c.width / 2, c.height / 2 + 1);
+        sprite.userData.texture.needsUpdate = true;
+    }
+
+    syncTrayLabels() {
+        const p1Owner = this.humanSide === 1 ? "あなた" : "相手";
+        const p2Owner = this.humanSide === 2 ? "あなた" : "相手";
+        if (this.trayLabels.p1Wait) this.updateTrayLabel(this.trayLabels.p1Wait, p1Owner + " 待機", false);
+        if (this.trayLabels.p1Goal) this.updateTrayLabel(this.trayLabels.p1Goal, p1Owner + " ゴール", true);
+        if (this.trayLabels.p2Wait) this.updateTrayLabel(this.trayLabels.p2Wait, p2Owner + " 待機", false);
+        if (this.trayLabels.p2Goal) this.updateTrayLabel(this.trayLabels.p2Goal, p2Owner + " ゴール", true);
     }
 
     makeBeanMaterials() {
@@ -244,6 +318,41 @@ export class PatolliGame {
             tile.receiveShadow = true;
             this.scene.add(tile);
         }
+
+        // Distinct start ("待機") and goal ("ゴール") trays + owner badges for both sides
+        const waitTrayMat = new THREE.MeshStandardMaterial({ color: 0x3f3023, roughness: 0.9 });
+        const p1GoalMat = new THREE.MeshStandardMaterial({ color: 0x1e574c, roughness: 0.72 });
+        const p2GoalMat = new THREE.MeshStandardMaterial({ color: 0x6b251e, roughness: 0.72 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: 0xe6be5c, roughness: 0.35, metalness: 0.65 });
+        const addTray = (x, z, w, d, mat, bordered) => {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), mat);
+            m.position.set(x, -0.3, z);
+            m.receiveShadow = true;
+            this.scene.add(m);
+            if (bordered) {
+                const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.04, d + 0.1), trimMat);
+                frame.position.set(x, -0.32, z);
+                this.scene.add(frame);
+            }
+        };
+        addTray(3.08, 2.05, 2.68, 0.82, waitTrayMat, false);
+        addTray(2.93, 3.22, 2.48, 0.82, p1GoalMat, true);
+        addTray(-3.08, -2.05, 2.68, 0.82, waitTrayMat, false);
+        addTray(-2.93, -3.22, 2.48, 0.82, p2GoalMat, true);
+
+        const p1WaitLbl = this.makeTrayLabel("あなた 待機", false);
+        p1WaitLbl.position.set(3.05, 0.02, 1.32);
+        this.scene.add(p1WaitLbl);
+        const p1GoalLbl = this.makeTrayLabel("あなた ゴール", true);
+        p1GoalLbl.position.set(3.05, 0.02, 3.92);
+        this.scene.add(p1GoalLbl);
+        const p2WaitLbl = this.makeTrayLabel("相手 待機", false);
+        p2WaitLbl.position.set(-3.05, 0.02, -1.32);
+        this.scene.add(p2WaitLbl);
+        const p2GoalLbl = this.makeTrayLabel("相手 ゴール", true);
+        p2GoalLbl.position.set(-3.05, 0.02, -3.92);
+        this.scene.add(p2GoalLbl);
+        this.trayLabels = { p1Wait: p1WaitLbl, p1Goal: p1GoalLbl, p2Wait: p2WaitLbl, p2Goal: p2GoalLbl };
 
         // Woven tray + 5 clickable 3D patolli beans in the SW open quadrant
         const tray = new THREE.Mesh(
@@ -347,6 +456,7 @@ export class PatolliGame {
         this.cam.baseAzimuth = this.humanSide === 2 ? Math.PI : 0;
         this.cam.azimuth = this.cam.baseAzimuth;
         this.applyCamera();
+        this.syncTrayLabels();
         this.ensureTokenMeshes();
         this.syncTokens();
         this.syncHighlights();
@@ -527,11 +637,24 @@ export class PatolliGame {
                 return;
             }
             this.syncHUD("相手は" + roll.name + "を出しました。");
-            await pacer(400);
+            const actor = this.state.turn;
+            if (this.guide) {
+                const fp = this.pieceWorld(actor, mv.pieceIdx, mv.fromStep);
+                const tp = this.pieceWorld(actor, mv.pieceIdx, mv.toStep);
+                this.guide.showArc(
+                    { x: fp.x, y: mv.fromStep === -1 ? 0.0 : 0.25, z: fp.z },
+                    { x: tp.x, y: mv.toStep >= TRACK_LENGTH ? 0.0 : 0.25, z: tp.z },
+                    { color: mv.capturedIdx !== null ? "red" : "gold", arcHeight: 1.7 }
+                );
+            }
+            await pacer(450);
             if (this.destroyed || token !== this.comToken) return;
             this.state = applyMove(this.state, mv);
             this.syncTokens();
             this.playTone(mv.capturedIdx !== null ? 210 : 340, 0.1, 0.09);
+            await pacer(220);
+            if (this.guide) this.guide.clearArc();
+            if (this.destroyed || token !== this.comToken) return;
             if (this.state.winner) {
                 this.syncHUD("敗北…相手がすべての駒をゴールさせました。");
                 return;
