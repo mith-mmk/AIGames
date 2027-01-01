@@ -593,6 +593,36 @@ export function applyAction(state, action, options) {
     return next;
 }
 
+const ORTH_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const DIAG_DIRS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+function buildOccupancy(state) {
+    const occ = new Array(BOARD_W * BOARD_H).fill(null);
+    for (const p of state.pieces) {
+        if (inBoard(p.x, p.y)) occ[p.y * BOARD_W + p.x] = p;
+    }
+    return occ;
+}
+
+function countRing(occ, piece, dirs) {
+    let enemy = 0;
+    let wall = 0;
+    let friend = 0;
+    for (const [dx, dy] of dirs) {
+        const nx = piece.x + dx;
+        const ny = piece.y + dy;
+        if (!inBoard(nx, ny)) {
+            wall += 1;
+            continue;
+        }
+        const neighbour = occ[ny * BOARD_W + nx];
+        if (!neighbour) continue;
+        if (neighbour.owner === piece.owner) friend += 1;
+        else enemy += 1;
+    }
+    return { enemy, wall, friend };
+}
+
 function evaluateFor(state, rootPlayer) {
     if (state.winner) {
         if (state.winner === -1) return 0;
@@ -605,25 +635,101 @@ function evaluateFor(state, rootPlayer) {
     const ownedValue = (player) =>
         state.pieces.filter((p) => p.owner === player).reduce((sum, p) => sum + p.value, 0);
     score += (ownedValue(rootPlayer) - ownedValue(opp)) * 0.35;
-    const advance = (player) =>
-        state.pieces.filter((p) => p.owner === player)
-            .reduce((sum, p) => sum + (player === 1 ? p.y : 15 - p.y), 0);
-    score += (advance(rootPlayer) - advance(opp)) * 0.8;
+
+    const occ = buildOccupancy(state);
+    const bonis = state.variant.deBonisTarget;
+    const positionScore = (player) => {
+        const enemySide = 3 - player;
+        let total = 0;
+        for (const p of state.pieces) {
+            if (p.owner !== player) continue;
+            const rank = player === 1 ? p.y : 15 - p.y;
+            const isPyramid = p.shape === "pyramid";
+            const effectiveVal = isPyramid && p.parts && p.parts.length > 1
+                ? Math.min(p.value, 90)
+                : p.value;
+            const isCritical = (bonis != null && state.capturedValue[enemySide - 1] + effectiveVal >= bonis)
+                || p.value >= 61;
+            const riskWeight = isCritical ? 4.5 : Math.min(3.0, effectiveVal / 25);
+
+            // Value-aware advancement: small pieces form the vanguard, big pieces stay safe.
+            if (p.value <= 25 && !isPyramid) {
+                total += rank * 1.05;
+            } else if (!isCritical) {
+                total += Math.min(rank, 6) * 0.45 - Math.max(0, rank - 7) * 1.8;
+            } else {
+                total -= Math.max(0, rank - 4) * 3.8 + Math.max(0, rank - 7) * 4.2;
+            }
+
+            // Orthogonal and diagonal siege pressure (board edges act as walls).
+            const orth = countRing(occ, p, ORTH_DIRS);
+            const diag = countRing(occ, p, DIAG_DIRS);
+            if (orth.friend === 0 && orth.enemy >= 1) {
+                if (orth.enemy + orth.wall >= 3) total -= 55 * riskWeight;
+                else if (orth.enemy + orth.wall === 2) total -= 16 * riskWeight;
+            }
+            if (diag.friend === 0 && diag.enemy >= 1) {
+                if (diag.enemy + diag.wall >= 3) total -= 55 * riskWeight;
+                else if (diag.enemy + diag.wall === 2) total -= 16 * riskWeight;
+            }
+
+            // Solo / isolation penalty & formation cohesion in 5x5 neighborhood.
+            let nearbyAllies = 0;
+            let nearbyEnemies = 0;
+            for (let dy = -2; dy <= 2; dy += 1) {
+                for (let dx = -2; dx <= 2; dx += 1) {
+                    if (dx === 0 && dy === 0) continue;
+                    const nx = p.x + dx;
+                    const ny = p.y + dy;
+                    if (!inBoard(nx, ny)) continue;
+                    const q = occ[ny * BOARD_W + nx];
+                    if (!q) continue;
+                    if (q.owner === player) nearbyAllies += 1;
+                    else nearbyEnemies += 1;
+                }
+            }
+            if (nearbyEnemies >= 1 && nearbyAllies === 0) {
+                total -= 18 * riskWeight * Math.min(nearbyEnemies, 3);
+            } else if (nearbyAllies >= 1) {
+                total += 1.6 * Math.min(nearbyAllies, 3);
+            }
+            if (isCritical && nearbyEnemies >= 1 && (orth.enemy + orth.wall + diag.enemy + diag.wall >= 3)) {
+                total -= 12 * riskWeight;
+            }
+        }
+        return total;
+    };
+    score += positionScore(rootPlayer) - positionScore(opp);
     return score;
 }
 
 function orderActions(state, actions, mover) {
+    const pieceMap = new Map();
+    for (const p of state.pieces) pieceMap.set(p.id, p);
     const captures = [];
     const quiet = [];
     for (const a of actions) {
         if (a.kind === "capture") captures.push(a);
         else quiet.push(a);
     }
-    quiet.sort((a, b) => {
-        const dyA = mover === 1 ? a.to.y : 15 - a.to.y;
-        const dyB = mover === 1 ? b.to.y : 15 - b.to.y;
-        return dyB - dyA;
+    captures.sort((a, b) => {
+        const va = pieceMap.get(a.targetId)?.value || 0;
+        const vb = pieceMap.get(b.targetId)?.value || 0;
+        return vb - va;
     });
+    const quietOrderScore = (a) => {
+        const p = pieceMap.get(a.pieceId);
+        if (!p) return 0;
+        const fromRank = mover === 1 ? p.y : 15 - p.y;
+        const toRank = mover === 1 ? a.to.y : 15 - a.to.y;
+        const isPyramid = p.shape === "pyramid";
+        if (p.value <= 25 && !isPyramid) return toRank * 2.2;
+        if (p.value >= 61 || isPyramid) {
+            return -Math.max(0, toRank - 4) * 6 + (fromRank > 4 ? (fromRank - toRank) * 2.5 : 0);
+        }
+        return Math.min(toRank, 6) * 0.9 - Math.max(0, toRank - 7) * 2.5;
+    };
+    quiet.sort((a, b) => quietOrderScore(b) - quietOrderScore(a));
     return { captures, quiet };
 }
 
@@ -636,7 +742,7 @@ function search(state, rootPlayer, depth, alpha, beta) {
     const actions = legalActions(state);
     if (actions.length === 0) return state.turn === rootPlayer ? -(MATE + depth) : MATE + depth;
     const { captures, quiet } = orderActions(state, actions, state.turn);
-    const ordered = [...captures, ...quiet.slice(0, 20)];
+    const ordered = [...captures, ...quiet.slice(0, 24)];
     const maximizing = state.turn === rootPlayer;
     let best = maximizing ? -Infinity : Infinity;
     for (const action of ordered) {
@@ -659,7 +765,7 @@ export function chooseAiMove(state, difficultyId, rng) {
     if (actions.length === 0) return null;
     const depth = Math.min(level.depth, 2);
     const { captures, quiet } = orderActions(state, actions, state.turn);
-    const candidates = depth >= 2 ? [...captures, ...quiet.slice(0, 32)] : actions;
+    const candidates = depth >= 2 ? [...captures, ...quiet.slice(0, 36)] : actions;
     const scored = candidates.map((action) => {
         const child = applyAction(state, action, { skipTerminalCheck: true });
         const score = depth <= 0

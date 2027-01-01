@@ -470,6 +470,37 @@ test("glory victory requires at least two friendly pieces in enemy territory", (
     assert.equal(next.winner, 0, "converting 1 enemy piece in an untouched progression must not win immediately");
 });
 
+test("AI avoids charging high-value square solo into siege danger", () => {
+    const state = bareState("historical");
+    const big = addPiece(state, "square", 289, 1, 3, 5);
+    addPiece(state, "round", 4, 1, 5, 3);
+    addPiece(state, "round", 6, 1, 4, 2);
+    addPiece(state, "round", 3, 2, 2, 8);
+    addPiece(state, "round", 5, 2, 4, 8);
+    addPiece(state, "round", 7, 2, 3, 9);
+    state.turn = 1;
+    for (const level of ["hell", "hard"]) {
+        const move = chooseAiMove(state, level, createRng(7));
+        assert.ok(move, `expected a move for ${level}`);
+        const divesIntoTrap = move.kind === "move" && move.pieceId === big.id && move.to.x === 3 && move.to.y === 8;
+        assert.equal(divesIntoTrap, false, `${level} AI must not dive 289 solo into a 3-sided siege`);
+    }
+});
+
+test("AI rescues high-value piece threatened by imminent siege", () => {
+    const state = bareState("historical");
+    const big = addPiece(state, "square", 169, 1, 3, 6);
+    addPiece(state, "round", 4, 1, 0, 2);
+    addPiece(state, "round", 3, 2, 2, 6);
+    addPiece(state, "round", 5, 2, 4, 6);
+    addPiece(state, "round", 7, 2, 3, 7);
+    state.turn = 1;
+    const move = chooseAiMove(state, "hell", createRng(11));
+    assert.ok(move);
+    assert.equal(move.kind, "move");
+    assert.equal(move.pieceId, big.id, "hell AI should move the threatened 169 square out of imminent siege");
+});
+
 test("unknown variant is rejected", () => {
     assert.throws(() => createGame("numerology"), RangeError);
 });
